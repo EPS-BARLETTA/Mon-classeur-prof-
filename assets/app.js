@@ -69,7 +69,7 @@ const storageLabel=n=>n>=1048576?(n/1048576).toFixed(2)+" Mo":(n/1024).toFixed(0
 const storageWarning=n=>n>=3*1048576?"Niveau élevé : archive tes évaluations terminées.":n>=1.5*1048576?"À surveiller : pense à archiver régulièrement.":"Niveau normal.";
 
 /* ---------- État de navigation ---------- */
-let view={page:"classes",classId:null,tableId:null};
+let view={page:"home",classId:null,tableId:null};
 let activeTrimester=currentTrimester();
 let terrainSelection=new Set(),observationGroupId=null,observationStudentId=null,lastPageKey="",noticeDismissed=false;
 const lastTab={};
@@ -107,10 +107,13 @@ function close(){const host=$("modalhost");if(host)host.innerHTML="";window._mod
 
 /* ---------- Rendu ---------- */
 const pages={
+home(){
+ return '<section class="cover"><svg class="cover-court" viewBox="0 0 800 440" aria-hidden="true" preserveAspectRatio="xMidYMid slice"><g fill="none" stroke="currentColor" stroke-width="5"><rect x="30" y="30" width="740" height="380"/><path d="M400 30v380"/><circle cx="400" cy="220" r="72"/><path d="M30 120h110v200H30M770 120H660v200h110"/></g></svg><div class="cover-content"><p class="cover-kicker">Le carnet de terrain EPS</p><h1>Mon Classeur Prof</h1><p class="cover-lead">Vos classes, vos groupes, vos observations.<br>Un espace pensé pour enseigner, pas pour gérer des tableaux.</p>'+btn("Entrer dans mon classeur","classes","primary cover-btn")+'</div><div class="cover-foot"><span>Données conservées sur cet appareil</span><button type="button" data-action="privacy-info">Confidentialité et sauvegardes</button></div></section>';
+},
 classes(){
  const active=data.classes.filter(c=>!c.archived),archived=data.classes.filter(c=>c.archived);
  const card=c=>'<article class="class-card'+(c.archived?" archived":"")+'"><button type="button" class="class-open" data-action="open-class:'+esc(c.id)+'"><span class="class-name">'+esc(c.name)+'</span><span class="class-meta">'+plural(c.students.length,"élève")+', '+plural(c.tables.length,"évaluation")+'</span></button><div class="class-foot">'+menu("Options de "+c.name,btn("Renommer","edit-class:"+c.id,"small")+btn(c.archived?"Réactiver":"Archiver la classe","archive-class:"+c.id,"small")+btn("Supprimer la classe","delete-class:"+c.id,"small danger"))+'</div></article>';
- if(!data.classes.length)return '<section class="welcome"><h1>Mon Classeur Prof</h1><p>Tes classes, tes groupes et tes observations d’EPS, sur ta tablette, même sans réseau au gymnase. Rien ne quitte ton appareil.</p>'+btn("Créer ma première classe","add-class","primary")+' '+btn("Restaurer une sauvegarde","import-json")+'</section>'+installNotice();
+ if(!data.classes.length)return installNotice()+'<div class="page-head"><h1>Mes classes</h1></div><div class="empty"><p>Crée ta première classe pour commencer, ou restaure une sauvegarde.</p><div class="row" style="justify-content:center">'+btn("Créer ma première classe","add-class","primary")+btn("Restaurer une sauvegarde","import-json")+'</div></div>';
  return backupNotice()+installNotice()+'<div class="page-head"><div><h1>Mes classes</h1><p class="muted">Année '+esc(data.year)+'</p></div><div class="row">'+btn("Changer l’année","year","quiet small")+btn("+ Nouvelle classe","add-class","primary")+'</div></div>'+
  (active.length?'<div class="class-grid">'+active.map(card).join("")+'</div>':'<div class="empty"><p>Toutes tes classes sont archivées.</p>'+btn("+ Nouvelle classe","add-class","primary")+'</div>')+
  (archived.length?'<details class="archive-box" data-keep="archives"><summary>Classes archivées ('+archived.length+')</summary><div class="class-grid">'+archived.map(card).join("")+'</div></details>':"");
@@ -234,7 +237,7 @@ function render(){
  view.page=page;
  const open=[...document.querySelectorAll("details[data-keep][open]")].map(d=>d.dataset.keep);
  const pageKey=page+view.classId+view.tableId+observationStudentId+observationGroupId,y=scrollY;
- $("app").innerHTML='<div class="app"><header class="topbar"><button type="button" class="brand" data-action="classes"><img src="assets/icon.svg" alt=""><span>Mon Classeur Prof</span></button><div class="topbar-right"><span class="status" id="status"></span><details class="menu"><summary class="btn small">Options</summary><div class="menu-list">'+btn("Faire une sauvegarde","export-json","small")+btn("Restaurer une sauvegarde","import-json","small")+btn("Stockage","storage","small")+btn("Installer sur l’appareil","install-info","small")+btn("Confidentialité","privacy-info","small")+'</div></details></div></header><main class="wrap">'+pages[page]()+'</main></div>';
+ $("app").innerHTML='<div class="app"><header class="topbar"><button type="button" class="brand" data-action="home"><img src="assets/icon.svg" alt=""><span>Mon Classeur Prof</span></button><div class="topbar-right"><span class="status" id="status"></span><details class="menu"><summary class="btn small">Options</summary><div class="menu-list">'+btn("Accueil","home","small")+btn("Faire une sauvegarde","export-json","small")+btn("Restaurer une sauvegarde","import-json","small")+btn("Stockage","storage","small")+btn("Installer sur l’appareil","install-info","small")+btn("Confidentialité","privacy-info","small")+'</div></details></div></header><main class="wrap">'+pages[page]()+'</main></div>';
  showStatus();
  document.querySelectorAll("details[data-keep]").forEach(d=>{if(open.includes(d.dataset.keep))d.open=true});
  if(pageKey!==lastPageKey){scrollTo(0,0);lastPageKey=pageKey}else scrollTo(0,y);
@@ -488,6 +491,7 @@ document.addEventListener("click",e=>{document.querySelectorAll("details.menu[op
 function go(page,extra={}){view={...view,...extra,page};if(view.tableId&&["setup","terrain","table"].includes(page))lastTab[view.tableId]=page;render()}
 const actions={
  classes(){view={page:"classes",classId:null,tableId:null};render()},
+ home(){view={page:"home",classId:null,tableId:null};render()},
  "open-class"(id){view={page:"class",classId:id,tableId:null};activeTrimester=currentTrimester();render()},
  "select-trimester"(id){activeTrimester=id;render()},
  "open-table"(id){const t=cls().tables.find(x=>x.id===id);terrainSelection.clear();observationGroupId=null;view.tableId=id;view.page=lastTab[id]||(!t.observables.length?"setup":t.groups.length?"observation":"observation-individual");render()},
