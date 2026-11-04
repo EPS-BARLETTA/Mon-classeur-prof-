@@ -503,7 +503,7 @@ function expectedDescriptors(name,apsa,refLevel){
 }
 function isGeneratedDescriptor(value){
  const v=String(value||"");
- return /^(?:Degré\s*[1-4]\s*[·—–:-]|N[1-4]\s*[·—–:-]|Niveau\s*[1-4]\s*[·—–:-])/i.test(v);
+ return /^(?:(?:Degré|Niveau|N)\s*[1-4]\s*[·.:–—-]\s*)?(?:Non acquis|En cours|Acquis|Très bien maîtrisé)\s*:\s*/i.test(v);
 }
 function actualDescriptors(o){
  const old=Array.isArray(o?.descriptors)?o.descriptors:[];
