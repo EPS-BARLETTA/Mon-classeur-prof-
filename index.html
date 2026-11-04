@@ -424,7 +424,7 @@ function apsaDefault(t){let name=apsaKey(t?.name);let keys=Object.keys(APSA_CATA
 function apsaOptions(k){return '<div class="apsa-options">'+(APSA_CATALOG[k]||[]).map((name,i)=>'<label class="apsa-option"><input type="checkbox" class="apsa-check" value="'+i+'"><span>'+esc(name)+'</span></label>').join("")+'</div>'}
 
 /* Distinction entre niveau du referentiel EPS et degre de maitrise evalue. */
-function isCollegeClass(){return /^(6|5|4|3)(?:e|eme|ème|\\s|[-_]|[a-z])/i.test(String(cls()?.name||"").trim().toLowerCase())}
+function isCollegeClass(){return /^(?:6|5|4|3)(?![0-9])/i.test(String(cls()?.name||"").trim().toLowerCase())}
 function referenceLevels(){return isCollegeClass()?["N1","N2"]:["N3","N4"]}
 function referenceLevelLabel(level){return level+" · "+(["N1","N2"].includes(level)?"Collège":"Lycée")}
 function referenceSelect(selected,id){
