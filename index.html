@@ -66,7 +66,53 @@ th{background:#e8f0fb;color:#1d426d}
 td,th{border-bottom-color:#e6edf5}
 @media(max-width:800px){.wrap{padding:18px 14px 65px}.observation-header{padding:24px}.student-fullscreen .observation-panel{padding:19px}.panel{padding:19px}.top{min-height:64px}}
 @media(prefers-reduced-motion:reduce){.btn,.card,.class-tile,.observation-card,.individual-row,.terrain-student{transition:none!important}}
-.pencil-optional{border:1px solid #d8e3f1;border-radius:15px;background:#f8fbff;padding:12px;margin-top:10px}.pencil-optional>summary{cursor:pointer;color:#1b4f8b;font-weight:800;padding:10px 6px;list-style:revert}.pencil-optional-hint{display:block;color:#778ba3;font-weight:500;font-size:12px;margin-top:4px}.pencil-optional[open]{background:white}.pencil-optional>p{font-size:13px}.pencil-optional .pencil-sheet{margin-top:10px}</style></head><body><div id="app"></div><input id="import" type="file" accept=".json,application/json" hidden><input id="csv-import" type="file" accept=".csv,text/csv,text/plain" hidden><script>
+.pencil-optional{border:1px solid #d8e3f1;border-radius:15px;background:#f8fbff;padding:12px;margin-top:10px}.pencil-optional>summary{cursor:pointer;color:#1b4f8b;font-weight:800;padding:10px 6px;list-style:revert}.pencil-optional-hint{display:block;color:#778ba3;font-weight:500;font-size:12px;margin-top:4px}.pencil-optional[open]{background:white}.pencil-optional>p{font-size:13px}.pencil-optional .pencil-sheet{margin-top:10px}
+/* Identité visuelle dynamique — édition terrain */
+:root{--electric:#427dff;--mint:#17b7a2;--amber:#f0ac45;--night:#10243e;--mist:#eef4fc}
+body{background:radial-gradient(ellipse at 5% 8%,#dfeeff 0%,transparent 35%),radial-gradient(ellipse at 100% 65%,#e4f6f1 0%,transparent 38%),#f3f7fc}
+.top{background:linear-gradient(105deg,#10243f 0%,#183d6b 68%,#174f65 100%);border-bottom:3px solid #4da5ef}
+.brand:before{content:"✦";display:inline-grid;place-items:center;width:33px;height:33px;margin-right:10px;border-radius:11px;background:linear-gradient(145deg,#4b91ff,#2ccbb2);color:white;font-size:19px;vertical-align:middle;box-shadow:0 3px 13px #5a9bff50}
+.wrap{max-width:1280px}
+.heading h1{position:relative}
+.heading h1:after{content:"";display:block;width:46px;height:4px;margin-top:10px;border-radius:9px;background:linear-gradient(90deg,#4e91ff,#28c2aa)}
+.btn.primary{background:linear-gradient(120deg,#2467db,#367df5 72%,#4588fa);border-color:#286ce1;box-shadow:0 6px 16px #2a6ce52d}
+.btn.primary:hover:not(:disabled){background:linear-gradient(120deg,#1955bc,#266be2)}
+.btn:not(.primary):not(.danger):hover{background:#edf6ff}
+.card,.panel,.observation-panel{background:linear-gradient(150deg,#fff 55%,#f9fbff);border:1px solid #dce6f2}
+.card:hover,.class-tile:hover{border-color:#94bce9!important}
+.class-hero{background:radial-gradient(circle at 92% 12%,#327a9d 0%,transparent 37%),linear-gradient(120deg,#102744,#205183);border-bottom:5px solid #43b9c2}
+.class-hero .class-kicker{color:#90e4dc}
+.class-metrics>div{background:#ffffff20;border:1px solid #ffffff25;backdrop-filter:blur(5px)}
+.class-tile{position:relative;overflow:hidden}
+.class-tile:before{content:"";position:absolute;top:0;left:0;right:0;height:5px;background:linear-gradient(90deg,#3279f0,#2dc4aa)}
+.class-tile-icon{background:linear-gradient(140deg,#e0ecff,#dff8f1);color:#2368bd;border:1px solid #cce0f7}
+.class-tile .class-kicker{color:#4282c4}
+.class-tile-main .btn{border-radius:12px}
+.observation-header{background:radial-gradient(circle at 100% 0%,#2d6e9d,transparent 38%),linear-gradient(115deg,#10243e,#20507e);border-left:6px solid #40c5ae}
+.observation-header small{color:#8be3d6}
+.observation-panel h2{display:flex;align-items:center;gap:10px}
+.observation-panel h2:before{content:"";display:inline-block;width:7px;height:24px;border-radius:5px;background:linear-gradient(#438cff,#22c5aa)}
+.observation-panel textarea{border-radius:14px;background:#fff}
+.observation-panel textarea:focus{box-shadow:0 0 0 4px #4085f31b}
+.pencil-optional{background:linear-gradient(130deg,#edf5ff,#effbf8);border-color:#bcd8ee}
+.pencil-optional>summary{color:#1b5d9c}
+.individual-row{border-left:4px solid #5a9cf1}
+.individual-row:nth-child(3n+2){border-left-color:#2fbda8}
+.individual-row:nth-child(3n){border-left-color:#f0b85a}
+.individual-row:hover{background:#f5faff}
+.individual-state{background:#edf3fa;padding:6px 9px;border-radius:99px}
+.terrain-zone{border-top:4px solid #74a7ef;background:#fff}
+.terrain-selection-zone{border-top-color:#efb34e;background:linear-gradient(150deg,#fffdf7,#fff5de)}
+.terrain-sticky{background:linear-gradient(120deg,#fff,#eef6ff);border-left:5px solid #4286e8}
+.terrain-student.picked{background:#fff0c9!important}
+.terrain-zone h2{color:#1c416c}
+.observation-card{border-top-width:6px;overflow:hidden}
+.observation-card em{font-style:normal;font-weight:750;color:#2468ce}
+.pill{background:#e6f4ff;color:#2463a8}
+.modal{border-top:5px solid #4d91ee}
+.empty{background:linear-gradient(135deg,#fff,#eef7ff);border-color:#b8d4f0}
+@media(max-width:650px){.brand:before{width:27px;height:27px;margin-right:7px}.class-hero{border-radius:19px}.class-tile{min-height:215px}}
+</style></head><body><div id="app"></div><input id="import" type="file" accept=".json,application/json" hidden><input id="csv-import" type="file" accept=".csv,text/csv,text/plain" hidden><script>
 (function(){
 "use strict";
 const KEY="mon-classeur-prof-v1";
