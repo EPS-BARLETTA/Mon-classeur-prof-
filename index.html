@@ -222,6 +222,23 @@ body{background:#f6f6f2;color:#263342}
 .terrain-drop-hover{background:#e8f6ef!important;outline:3px solid #178473!important;outline-offset:1px}
 .terrain-group-zone .heading h2{font-size:19px}
 .terrain-group-zone .terrain-actions .btn{border-radius:10px!important}
+
+/* Palette unifiee : marine = navigation, petrol = organisation, terracotta = creation */
+:root{--action-navy:#234f80;--action-petrol:#187d73;--action-terracotta:#c65a35}
+.class-controls .btn.primary[data-action="quick-activity"]{background:var(--action-terracotta)!important;border-color:var(--action-terracotta)!important;box-shadow:0 4px 10px #b94b3020!important}
+.class-cards .class-tile-main .btn.primary[data-action^="open-table"],.class-tile-main .btn.primary[data-action^="open-table"]{background:#234f80!important;border-color:#234f80!important;color:#fff!important;box-shadow:0 4px 10px #234f8020!important}
+.class-cards .class-tile-main .btn.primary[data-action^="open-table"]:hover,.class-tile-main .btn.primary[data-action^="open-table"]:hover{background:#1a3e67!important;border-color:#1a3e67!important}
+.class-cards .class-tile-main .btn.primary[data-action^="open-table"]:focus-visible,.class-tile-main .btn.primary[data-action^="open-table"]:focus-visible{outline:3px solid #8cb3dd;outline-offset:3px}
+.class-cards .class-tile:nth-child(3n+1){border-top-color:#285c9d!important}
+.class-cards .class-tile:nth-child(3n+2){border-top-color:#218477!important}
+.class-cards .class-tile:nth-child(3n){border-top-color:#b66b3e!important}
+.class-tile-menu summary{color:#63758b}
+.class-controls .btn:not(.primary){background:#fff!important;color:#29445e!important;border-color:#d8e0e7!important;box-shadow:0 2px 6px #14283a09}
+.class-controls .btn:not(.primary):hover{background:#eef4f9!important}
+.terrain-group-zone .terrain-actions .btn[data-action^="terrain-observe"]{background:#edf3fa!important;color:#245687!important;border-color:#cadbec!important}
+.terrain-group-zone .terrain-actions .btn[data-action^="terrain-move"]{background:#e9f5f0!important;color:#176d58!important;border-color:#bddfd3!important}
+.eps-primary-actions .btn.primary[data-action="export-html"]{background:#b66b3e!important;border-color:#b66b3e!important}
+.observation-header .btn.primary[data-action^="export"]{background:#b66b3e!important;border-color:#b66b3e!important}
 </style></head><body><div id="app"></div><input id="import" type="file" accept=".json,application/json" hidden><input id="csv-import" type="file" accept=".csv,text/csv,text/plain" hidden><script>
 (function(){
 "use strict";
