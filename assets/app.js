@@ -5,7 +5,7 @@
 "use strict";
 const KEY="mon-classeur-prof-v1";
 const BACKUP_REMINDER_DAYS=14;
-const APP_VERSION=7;
+const APP_VERSION=8;
 const uid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
 const initial=()=>({version:1,year:"2026–2027",classes:[]});
 const $=id=>document.getElementById(id);
@@ -143,7 +143,7 @@ storage(){
 setup(){
  const t=tab(),list=t.observables;
  return evalHead()+'<div class="page-head"><div><h2>Compétences évaluées</h2><p class="muted">Degrés de maîtrise de 1 à 4, individuels ou par groupe.</p></div>'+competencyActions()+'</div>'+
- (list.length?'<div class="comp-list">'+list.map(o=>'<div class="comp-row"><div><h3>'+esc(o.name)+'</h3><span class="tag">'+esc(referenceLevelLabel(resolvedReference(o)))+'</span> <span class="tag">'+(observableScope(o)==="collective"?"Par groupe":"Par élève")+'</span></div>'+'<label class="points-field">Points<input class="input" type="number" inputmode="decimal" min="0" step=".5" data-observable-points="'+esc(o.id)+'" value="'+esc(o.points??"")+'"></label>'+btn("Modifier les critères","edit-observable:"+o.id,"small")+'</div>').join("")+'</div><section class="sheet scale"><h3>Barème</h3><p class="muted small-text" id="points-total">'+esc(pointsTotal(t))+'</p><p class="small-text">Part des points obtenue selon le degré :</p><div class="rates">'+degreeRates(t).map((v,i)=>'<label class="rate d'+(i+1)+'">Degré '+(i+1)+'<span><input class="input" type="number" inputmode="numeric" min="0" max="100" data-degree-rate="'+i+'" value="'+esc(v)+'"> %</span></label>').join("")+'</div></section>':'<div class="empty"><p>Choisis des compétences dans le catalogue par APSA, ou crée les tiennes. Tu peux aussi observer sans compétence.</p>'+btn("Ouvrir le catalogue APSA","catalog-apsa","primary")+'</div>')+
+ (list.length?'<div class="comp-list">'+list.map(o=>'<div class="comp-row"><div><h3>'+esc(o.name)+'</h3><span class="tag">'+esc(referenceLevelLabel(resolvedReference(o)))+'</span> <span class="tag">'+(observableScope(o)==="collective"?"Par groupe":"Par élève")+'</span></div>'+'<label class="points-field">Points<input class="input" type="number" inputmode="decimal" min="0" step=".5" data-observable-points="'+esc(o.id)+'" value="'+esc(o.points??"")+'"></label>'+btn("Modifier les critères","edit-observable:"+o.id,"small")+'<div class="scale-line" data-scale="'+esc(o.id)+'">'+degreeScale(o)+'</div></div>').join("")+'</div><section class="sheet scale"><p id="points-total">'+esc(pointsTotal(t))+'</p></section>':'<div class="empty"><p>Choisis des compétences dans le catalogue par APSA, ou crée les tiennes. Tu peux aussi observer sans compétence.</p>'+btn("Ouvrir le catalogue APSA","catalog-apsa","primary")+'</div>')+
  '<div class="row" style="margin-top:18px">'+btn("Composer les groupes","tab:terrain")+btn("Observer","tab:observation","primary")+'</div>';
 },
 terrain(){
@@ -207,17 +207,19 @@ const noteInput=(sid,a,cls="")=>'<input class="note-input '+cls+'" type="number"
 const safeImage=v=>/^data:image\/(png|jpeg|webp);base64,/.test(v||"")?v:"";
 function parseNote(v){if(v===""||v==null)return null;const n=Number(String(v).replace(",","."));return Number.isFinite(n)?n:null}
 function degreeMean(items,a){const vals=items.map(o=>Number(a.levels?.[o.id]||0)).filter(Boolean);return vals.length?(vals.reduce((x,y)=>x+y,0)/vals.length).toFixed(2).replace(".",","):""}
-/* Barème : chaque compétence vaut des points ; le degré obtenu donne un pourcentage de ces points.
+/* Barème : chaque compétence vaut des points, répartis à parts égales sur les degrés :
+   une compétence à 4 points donne 1, 2, 3 ou 4 points selon le degré.
    La note reste vide tant qu'une compétence notée n'est pas évaluée, pour ne pas fausser le résultat. */
-const DEFAULT_RATES=[25,50,75,100];
-const degreeRates=t=>Array.isArray(t.degreeRates)&&t.degreeRates.length===4?t.degreeRates:DEFAULT_RATES;
 const fr=n=>String(Math.round(n*100)/100).replace(".",",");
+const degreePoints=(o,n)=>Number(o.points)*n/4;
+const pointsLabel=v=>fr(v)+(v>1?" pts":" pt");
+const degreeScale=o=>Number(o.points)>0?[1,2,3,4].map(n=>'<span class="rate d'+n+'">Degré '+n+' : <b>'+pointsLabel(degreePoints(o,n))+'</b></span>').join(""):'<span class="muted small-text">Indique les points de cette compétence.</span>';
 const scored=t=>t.observables.filter(o=>Number(o.points)>0);
 function computedScore(t,sid){
  const items=scored(t);if(!items.length)return null;
- const r=t.results[sid]||{},g=t.groups.find(x=>x.studentIds.includes(sid)),rates=degreeRates(t);
+ const r=t.results[sid]||{},g=t.groups.find(x=>x.studentIds.includes(sid));
  let earned=0,max=0,missing=0;
- items.forEach(o=>{const p=Number(o.points),level=observableScope(o)==="collective"?g?.levels?.[o.id]:r.levels?.[o.id];max+=p;if(level)earned+=p*Number(rates[level-1]||0)/100;else missing++});
+ items.forEach(o=>{const p=Number(o.points),level=observableScope(o)==="collective"?g?.levels?.[o.id]:r.levels?.[o.id];max+=p;if(level)earned+=degreePoints(o,level);else missing++});
  return {earned,max,missing,note:missing?null:Math.round(earned/max*20*4)/4};
 }
 function scoreText(t,sid){const s=computedScore(t,sid);return !s?"":s.missing?plural(s.missing,"compétence")+" à évaluer":fr(s.earned)+" / "+fr(s.max)+" points, soit "+fr(s.note)+" / 20"}
@@ -363,7 +365,7 @@ function competencyPanel(t,values,scope,target,compact){
  if(!items.length)return compact?"":'<section class="comp-panel"><h3>'+title+'</h3><p class="muted small-text">Aucune compétence à évaluer.</p>'+btn("Ajouter des compétences","tab:setup","small")+'</section>';
  return '<section class="comp-panel"'+(compact?' style="border:0;padding:0"':"")+'>'+(compact?"":'<h3>'+title+'</h3>')+items.map(o=>{
   const current=values?.[o.id];
-  return '<div class="comp-item"><div class="comp-name">'+esc(o.name)+'</div><div class="degrees">'+[1,2,3,4].map(n=>'<button type="button" class="degree d'+n+'" data-action="competency-level:'+scope+':'+esc(target)+':'+esc(o.id)+':'+n+'" aria-label="'+esc(o.name)+', degré '+n+'" title="'+esc(degreeText(o,n))+'" aria-pressed="'+(current===n)+'">'+n+'</button>').join("")+'</div>'+criterionDetails(o,target)+'</div>'}).join("")+'</section>';
+  return '<div class="comp-item"><div class="comp-name">'+esc(o.name)+'</div><div class="degrees">'+[1,2,3,4].map(n=>'<button type="button" class="degree d'+n+'" data-action="competency-level:'+scope+':'+esc(target)+':'+esc(o.id)+':'+n+'" aria-label="'+esc(o.name)+', degré '+n+'" title="'+esc(degreeText(o,n))+'" aria-pressed="'+(current===n)+'">'+n+(Number(o.points)>0?'<small>'+pointsLabel(degreePoints(o,n))+'</small>':"")+'</button>').join("")+'</div>'+criterionDetails(o,target)+'</div>'}).join("")+'</section>';
 }
 function updateResult(sid,fn,later){const t=tab();if(!t.results[sid])t.results[sid]={levels:{},note:"",comment:"",drawing:""};fn(t.results[sid]);if(later)saveSoon();else save()}
 
@@ -502,8 +504,7 @@ document.addEventListener("input",e=>{
  if(d.observationGroup){const g=tab()?.groups.find(x=>x.id===d.observationGroup);if(g){g.comment=e.target.value;saveSoon()}}
  else if(d.observationStudent)updateResult(d.observationStudent,r=>{r.comment=e.target.value},true);
  else if(d.observationNote)updateResult(d.observationNote,r=>{r.note=e.target.value},true);
- else if(d.observablePoints){const t=tab(),o=t?.observables.find(x=>x.id===d.observablePoints);if(o){o.points=e.target.value;saveSoon();const el=$("points-total");if(el)el.textContent=pointsTotal(t)}}
- else if(d.degreeRate!==undefined){const t=tab();t.degreeRates=[...degreeRates(t)];t.degreeRates[Number(d.degreeRate)]=Number(e.target.value)||0;saveSoon()}
+ else if(d.observablePoints){const t=tab(),o=t?.observables.find(x=>x.id===d.observablePoints);if(o){o.points=e.target.value;saveSoon();const el=$("points-total");if(el)el.textContent=pointsTotal(t);const line=document.querySelector('[data-scale="'+CSS.escape(o.id)+'"]');if(line)line.innerHTML=degreeScale(o)}}
 });
 document.addEventListener("change",e=>{
  const d=e.target.dataset;
@@ -563,7 +564,7 @@ const actions={
   if(!others.length){toast("Crée d’abord une autre classe.");return}
   modal("Réutiliser dans une autre classe",'<p class="muted">Copie le nom et les compétences de « '+esc(t.name)+' ». Les notes et les groupes restent ici.</p><label class="field">Classe<select id="fclass">'+others.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join("")+'</select></label>',()=>{
    const target=data.classes.find(x=>x.id===input("fclass"));if(!target)return;
-   target.tables.push({id:uid(),name:t.name,trimester:t.trimester,folderId:null,observables:JSON.parse(JSON.stringify(t.observables)),degreeRates:t.degreeRates,results:{},groups:[]});
+   target.tables.push({id:uid(),name:t.name,trimester:t.trimester,folderId:null,observables:JSON.parse(JSON.stringify(t.observables)),results:{},groups:[]});
    save();close();render();toast("Évaluation copiée dans "+target.name+".");
   },{saveLabel:"Copier"});
  },
