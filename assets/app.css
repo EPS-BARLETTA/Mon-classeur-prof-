@@ -5,8 +5,8 @@
 
 
 :root{
-  --ink:#14263d;--ink-soft:#46586d;--line:#d3dbe4;--line-strong:#aab7c6;
-  --bg:#eef1f4;--surface:#fff;--tint:#f5f7f9;
+  --ink:#14263d;--ink-soft:#46586d;--line:#e0ded6;--line-strong:#aab7c6;
+  --bg:#f6f4ee;--surface:#fff;--tint:#faf9f5;
   --blue:#1c5fa6;--blue-dark:#134680;--blue-tint:#e4eef8;
   --green:#0e7a63;--green-tint:#e1f2ed;
   --yellow:#f5c400;--yellow-tint:#fff6d1;
@@ -286,3 +286,84 @@ canvas{display:block;width:100%;aspect-ratio:2/1;background:#fff;border:1.5px so
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 @media print{.topbar,.tabs,.btn,.toast{display:none!important}body{background:#fff}}
+
+/* Couleurs et relief : bleu = compétences, vert = groupes, orange = observation, violet = bilan */
+.accent-blue{--accent:#285c9d;--accent-dark:#1f4a80;--accent-tint:#e3edf8}
+.accent-green{--accent:#177f73;--accent-dark:#10665c;--accent-tint:#dcf2ec}
+.accent-orange{--accent:#b8521f;--accent-dark:#96421a;--accent-tint:#fcebdf}
+.accent-purple{--accent:#7647a4;--accent-dark:#5f3786;--accent-tint:#efe7f7}
+.accent-slate{--accent:#52667c;--accent-dark:#3f5062;--accent-tint:#e7ebf0}
+:root{--relief:0 2px 4px #1b2c400f,0 6px 16px #1b2c4014}
+.wrap .btn.primary{background:var(--accent);border-color:var(--accent);box-shadow:0 3px 8px #1b2c4026}
+.wrap .btn.primary:hover:not(:disabled){background:var(--accent-dark)}
+.wrap .btn.quiet{color:var(--accent-dark)}
+.wrap .btn.quiet:hover:not(:disabled){background:var(--accent-tint)}
+.wrap .hero .btn.primary{background:#c94d2c;border-color:#c94d2c}
+.wrap .hero .btn.primary:hover:not(:disabled){background:#ae3f23}
+.page-head h1,.page-head h2,.section-head h2{color:var(--accent-dark)}
+.page-head h1:after,.page-head h2:after{content:"";display:block;width:56px;height:4px;margin-top:6px;border-radius:2px;background:var(--accent)}
+.sheet,.comp-panel,.comp-row,.eval-row,.student-card,.student-line,.obs-row,.zone,.group-card{border-color:transparent;box-shadow:var(--relief)}
+.sheet,.comp-panel,.student-card{border-top:4px solid var(--accent)}
+.comp-row,.eval-row{border-left:6px solid var(--accent)}
+.comp-panel>h3,.sheet-nav h2{color:var(--accent-dark)}
+.empty{border-color:var(--accent);background:var(--accent-tint)}
+.empty p{color:var(--ink)}
+
+/* Tuiles de classes */
+.class-card{border:0;color:#fff;background:#285c9d;box-shadow:0 4px 8px #1b2c4022,0 10px 22px #1b2c401f}
+.class-card:nth-child(4n+2){background:#177f73}
+.class-card:nth-child(4n+3){background:#b0521e}
+.class-card:nth-child(4n+4){background:#7647a4}
+.class-open{color:#fff;min-height:130px}
+.class-open:hover{background:#ffffff14}
+.class-meta{color:#fffffff0}
+.class-foot .menu>summary.btn{background:#ffffff24;border-color:#ffffff66;color:#fff}
+.class-foot .menu>summary.btn:hover{background:#ffffff3d}
+.class-foot .menu-list{color:var(--ink)}
+
+/* Onglets : chaque étape garde sa couleur */
+.eval-head{background:#1b2c40;box-shadow:0 8px 20px #1b2c402e;border-bottom:5px solid var(--accent)}
+.wrap .eval-title .btn.quiet{color:#fff}
+.wrap .eval-title .btn.quiet:hover:not(:disabled){background:#ffffff1f}
+.tabs{gap:4px}
+.tabs button{border-bottom:0;border-radius:8px 8px 0 0;display:inline-flex;align-items:center;gap:8px}
+.tabs button:before{content:"";width:10px;height:10px;border-radius:50%;background:#5f9be0}
+.tabs button:nth-child(2):before{background:#35c2ad}
+.tabs button:nth-child(3):before{background:#f08a4b}
+.tabs button:nth-child(4):before{background:#b48ae0}
+.tabs button[aria-current=page]{background:var(--accent)}
+.tabs button[aria-current=page]:before{background:#fff}
+
+/* Trimestres, modes et présence */
+.seg{background:#e9e6dd}
+.seg button[aria-pressed=true]{background:var(--accent);color:#fff}
+.seg button[aria-pressed=true] b{color:#ffffffd9}
+.status-seg button[aria-pressed=true][data-status=""]{background:#177f73;color:#fff}
+.status-seg button[aria-pressed=true][data-status=dispense]{color:var(--ink)}
+
+/* Degrés teintés même sans sélection */
+.degree{box-shadow:0 1px 2px #1b2c401a}
+.degree.d1{background:#fbe6e3;border-color:#e6b0aa;color:#8e2a23}
+.degree.d2{background:#fdeecf;border-color:#e6c989;color:#7a4e00}
+.degree.d3{background:#e0ecf9;border-color:#a9c6e6;color:#134680}
+.degree.d4{background:#d9f1e9;border-color:#9dd3c2;color:#0a5e4c}
+.degree[aria-pressed=true]{color:#fff;box-shadow:0 3px 8px #1b2c4040}
+
+/* Élèves et groupes */
+.chip{background:#fff;box-shadow:0 1px 3px #1b2c4021;border-color:#d6d3c9}
+.zone-head{background:var(--accent-tint)}
+.bib-head,.group-card .bib{box-shadow:inset 0 -3px 0 #0000001f}
+.obs-row{border-left:6px solid #c9c6bb}
+.obs-row:has(.state.done){border-left-color:var(--green)}
+.obs-row:has(.state.absent){border-left-color:var(--red)}
+.obs-row:has(.state.dispense){border-left-color:var(--yellow)}
+.progress-bar{background:#e9e6dd}
+.progress-bar span{background:var(--accent)}
+
+/* Bilan */
+.stats div{flex:1 1 150px;padding:12px 16px;background:#fff;border-radius:var(--r);border-left:6px solid #7647a4;box-shadow:var(--relief)}
+.stats div:nth-child(2){border-left-color:#177f73}
+.stats div:nth-child(3){border-left-color:#b0521e}
+.tablewrap{border-color:transparent;box-shadow:var(--relief)}
+th,th:first-child{background:var(--accent-tint);color:var(--accent-dark)}
+tbody tr:nth-child(even) td{background:#fbfaf6}
