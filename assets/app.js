@@ -1,0 +1,681 @@
+/* Mon Classeur Prof — application.
+   Les données restent dans le navigateur (localStorage, clé KEY) : ne jamais changer cette clé
+   ni le format existant sans migration, sinon les classeurs en cours disparaîtraient. */
+(function(){
+"use strict";
+const KEY="mon-classeur-prof-v1";
+const BACKUP_REMINDER_DAYS=14;
+const uid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
+const initial=()=>({version:1,year:"2026–2027",classes:[]});
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const plural=(n,word)=>n+" "+word+(n>1?"s":"");
+const byName=(a,b)=>a.name.localeCompare(b.name,"fr",{sensitivity:"base"});
+
+/* ---------- Données ---------- */
+function normalize(d){
+ d.classes=Array.isArray(d.classes)?d.classes.filter(c=>c&&typeof c==="object"):[];
+ d.classes.forEach(c=>{
+  c.id=c.id||uid();c.name=c.name||"Classe";
+  c.students=Array.isArray(c.students)?c.students.filter(Boolean):[];
+  c.folders=Array.isArray(c.folders)?c.folders:[];
+  c.tables=Array.isArray(c.tables)?c.tables.filter(Boolean):[];
+  c.tables.forEach(t=>{
+   t.id=t.id||uid();t.name=t.name||"Évaluation";
+   t.observables=Array.isArray(t.observables)?t.observables:[];
+   t.groups=Array.isArray(t.groups)?t.groups:[];
+   t.groups.forEach(g=>{g.studentIds=Array.isArray(g.studentIds)?g.studentIds:[]});
+   t.results=t.results&&typeof t.results==="object"?t.results:{};
+  });
+ });
+ d.year=d.year||initial().year;
+ return d;
+}
+let data,loadProblem=false;
+try{
+ const raw=localStorage.getItem(KEY);
+ data=raw?JSON.parse(raw):initial();
+ if(!data||!Array.isArray(data.classes))throw Error("format");
+}catch{
+ /* On garde une copie du contenu illisible plutôt que de l'écraser à la prochaine saisie. */
+ try{const raw=localStorage.getItem(KEY);if(raw)localStorage.setItem(KEY+"-illisible",raw);loadProblem=!!raw}catch{}
+ data=initial();
+}
+normalize(data);
+
+let saveFailed=false,saveTimer=null,toastTimer=null;
+function statusText(){return saveFailed?"Non enregistré : stockage plein":"Enregistré sur cet appareil"}
+function showStatus(text){const el=$("status");if(!el)return;el.textContent=text||statusText();el.classList.toggle("fail",saveFailed)}
+function save(){
+ clearTimeout(saveTimer);saveTimer=null;
+ try{
+  localStorage.setItem(KEY,JSON.stringify(data));
+  saveFailed=false;showStatus();window.__quotaWarned=false;return true;
+ }catch{
+  saveFailed=true;showStatus();
+  if(!window.__quotaWarned){window.__quotaWarned=true;alert("Le stockage de ce navigateur est plein : tes dernières saisies ne sont pas enregistrées. Fais une sauvegarde depuis Options, puis archive des évaluations terminées dans Stockage.")}
+  return false;
+ }
+}
+/* Saisie au clavier : mémoire immédiate, écriture groupée, et écriture forcée si l'app passe en arrière-plan. */
+function saveSoon(){showStatus("Enregistrement…");clearTimeout(saveTimer);saveTimer=setTimeout(save,350)}
+function flushSave(){if(saveTimer)save()}
+addEventListener("pagehide",flushSave);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flushSave()});
+
+function toast(msg){const el=$("toast");el.textContent=msg;el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{el.hidden=true},3800)}
+const storageBytes=()=>{try{return new Blob([JSON.stringify(data)]).size}catch{return 0}};
+const storageLabel=n=>n>=1048576?(n/1048576).toFixed(2)+" Mo":(n/1024).toFixed(0)+" Ko";
+const storageWarning=n=>n>=3*1048576?"Niveau élevé : archive tes évaluations terminées.":n>=1.5*1048576?"À surveiller : pense à archiver régulièrement.":"Niveau normal.";
+
+/* ---------- État de navigation ---------- */
+let view={page:"classes",classId:null,tableId:null};
+let activeTrimester=currentTrimester();
+let terrainSelection=new Set(),observationGroupId=null,observationStudentId=null,lastPageKey="",noticeDismissed=false;
+const lastTab={};
+const groupColors=["#2563eb","#dc2626","#15803d","#eab308","#7e22ce","#ea580c","#0f766e","#db2777"];
+const validGroupColor=color=>/^#[0-9a-fA-F]{6}$/.test(color);
+const groupColor=g=>validGroupColor(g.color)?g.color:"#64748b";
+function onColor(hex){const v=parseInt(hex.slice(1),16),r=v>>16&255,g=v>>8&255,b=v&255;return (r*299+g*587+b*114)/1000>150?"#14263d":"#ffffff"}
+const bibStyle=g=>'style="background:'+groupColor(g)+';color:'+onColor(groupColor(g))+'"';
+const nextGroupName=t=>{let n=1;while((t.groups||[]).some(g=>g.name==="Groupe "+n))n++;return "Groupe "+n};
+function currentTrimester(){const m=new Date().getMonth()+1;return m>=9&&m<=11?"T1":m===12||m<=3?"T2":"T3"}
+const cls=()=>data.classes.find(c=>c.id===view.classId);
+const tab=()=>cls()?.tables.find(t=>t.id===view.tableId);
+const trimesterLabels={T1:"1er trimestre",T2:"2e trimestre",T3:"3e trimestre"};
+const STATUS={absent:"Absent",dispense:"Dispensé"};
+
+/* ---------- Petits composants ---------- */
+const btn=(label,act,kind="")=>'<button type="button" class="btn '+kind+'" data-action="'+esc(act)+'">'+label+'</button>';
+const menu=(label,items,keep)=>'<details class="menu"'+(keep?' data-keep="'+esc(keep)+'"':'')+'><summary class="btn small" aria-label="'+esc(label)+'">⋯</summary><div class="menu-list">'+items+'</div></details>';
+const field=(label,id,value="",type="text",extra="")=>'<label class="field">'+esc(label)+'<input id="'+id+'" type="'+type+'" value="'+esc(value)+'" '+extra+'></label>';
+const input=id=>$(id)?.value.trim()||"";
+const sexTag=s=>s.sex==="F"?'<span class="sex" title="Fille">F</span>':s.sex==="M"?'<span class="sex" title="Garçon">G</span>':"";
+function hasObservation(t,sid){const r=t.results[sid]||{};return !!(r.comment||r.drawing||Object.values(r.levels||{}).some(Boolean)||(r.note!==""&&r.note!=null))}
+function studentState(t,sid){const r=t.results[sid]||{};if(STATUS[r.status])return '<span class="state '+r.status+'">'+STATUS[r.status]+'</span>';return hasObservation(t,sid)?'<span class="state done">Observé</span>':'<span class="state">À observer</span>'}
+function trimesterOptions(chosen){return '<label class="field">Trimestre<select id="ftrimester">'+Object.entries(trimesterLabels).map(([k,l])=>'<option value="'+k+'"'+(chosen===k?" selected":"")+'>'+l+'</option>').join("")+'<option value=""'+(!chosen?" selected":"")+'>À classer</option></select></label>'}
+
+/* ---------- Modale ---------- */
+let lastFocus=null;
+function modal(title,body,onSave,opts={}){
+ lastFocus=document.activeElement;
+ $("modalhost").innerHTML='<div class="modalbg"><div class="modal '+(opts.wide?"wide":"")+'" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><h2>'+esc(title)+'</h2><div>'+body+'</div><footer>'+(onSave?btn("Annuler","close-modal")+btn(opts.saveLabel||"Enregistrer","submit-modal","primary"):btn("Fermer","close-modal","primary"))+'</footer></div></div>';
+ window._modalSave=onSave||null;
+ ($("modalhost").querySelector("input:not([type=hidden]):not([type=radio]):not([type=checkbox]),textarea,select")||$("modalhost").querySelector("footer .btn:last-child"))?.focus();
+}
+function close(){const host=$("modalhost");if(host)host.innerHTML="";window._modalSave=null;lastFocus?.isConnected&&lastFocus.focus();lastFocus=null}
+
+/* ---------- Rendu ---------- */
+const pages={
+classes(){
+ const active=data.classes.filter(c=>!c.archived),archived=data.classes.filter(c=>c.archived);
+ const card=c=>'<article class="class-card'+(c.archived?" archived":"")+'"><button type="button" class="class-open" data-action="open-class:'+esc(c.id)+'"><span class="class-name">'+esc(c.name)+'</span><span class="class-meta">'+plural(c.students.length,"élève")+', '+plural(c.tables.length,"évaluation")+'</span></button><div class="class-foot">'+menu("Options de "+c.name,btn("Renommer","edit-class:"+c.id,"small")+btn(c.archived?"Réactiver":"Archiver la classe","archive-class:"+c.id,"small")+btn("Supprimer la classe","delete-class:"+c.id,"small danger"))+'</div></article>';
+ if(!data.classes.length)return '<section class="welcome"><h1>Mon Classeur Prof</h1><p>Tes classes, tes groupes et tes observations d’EPS, sur ta tablette, même sans réseau au gymnase. Rien ne quitte ton appareil.</p>'+btn("Créer ma première classe","add-class","primary")+' '+btn("Restaurer une sauvegarde","import-json")+'</section>'+installNotice();
+ return backupNotice()+installNotice()+'<div class="page-head"><div><h1>Mes classes</h1><p class="muted">Année '+esc(data.year)+'</p></div><div class="row">'+btn("Changer l’année","year","quiet small")+btn("+ Nouvelle classe","add-class","primary")+'</div></div>'+
+ (active.length?'<div class="class-grid">'+active.map(card).join("")+'</div>':'<div class="empty"><p>Toutes tes classes sont archivées.</p>'+btn("+ Nouvelle classe","add-class","primary")+'</div>')+
+ (archived.length?'<details class="archive-box" data-keep="archives"><summary>Classes archivées ('+archived.length+')</summary><div class="class-grid">'+archived.map(card).join("")+'</div></details>':"");
+},
+class(){
+ const c=cls(),key=activeTrimester==="unclassified"?"":activeTrimester,current=c.tables.filter(t=>(t.trimester||"")===key);
+ const tabs=Object.entries(trimesterLabels).map(([id,label])=>segBtn(id,label,c.tables.filter(t=>t.trimester===id).length)).join("")+(c.tables.some(t=>!t.trimester)?segBtn("unclassified","À classer",c.tables.filter(t=>!t.trimester).length):"");
+ let html='<div class="crumbs">'+btn("← Mes classes","classes","quiet small")+'</div><div class="page-head"><div><h1>'+esc(c.name)+'</h1><p class="muted">'+plural(c.students.length,"élève")+'</p></div><div class="row">'+btn("Élèves","students")+btn("+ Nouvelle évaluation","new-trimester:"+key,"primary")+'</div></div>';
+ if(!c.students.length)html+='<div class="notice"><p>Commence par ajouter tes élèves : importe un fichier CSV ou colle une liste.</p><div class="row">'+btn("Importer un CSV","import-csv","primary small")+btn("Coller une liste","paste-students","small")+'</div></div>';
+ html+='<div class="seg" role="group" aria-label="Choisir un trimestre">'+tabs+'</div>';
+ html+=current.length?'<div class="eval-list">'+current.map(evalRow).join("")+'</div>':'<div class="empty" style="margin-top:14px"><p>Aucune évaluation dans cette période.</p>'+btn("+ Nouvelle évaluation","new-trimester:"+key,"primary")+'</div>';
+ if(c.folders.length)html+='<details class="archive-box" data-keep="folders"><summary>Dossiers ('+c.folders.length+')</summary>'+c.folders.map(f=>'<div class="section-head"><h3>'+esc(f.name)+'</h3><div class="row">'+btn("Renommer","rename-folder:"+f.id,"small")+btn("Supprimer le dossier","delete-folder:"+f.id,"small danger")+'</div></div><div class="eval-list">'+(c.tables.filter(t=>t.folderId===f.id).map(evalRow).join("")||'<p class="muted">Dossier vide.</p>')+'</div>').join("")+'</details>';
+ return html;
+},
+students(){
+ const c=cls(),list=[...c.students].sort(byName);
+ return '<div class="crumbs">'+btn("← "+esc(c.name),"open-class:"+c.id,"quiet small")+'</div><div class="page-head"><div><h1>Élèves de '+esc(c.name)+'</h1><p class="muted">Un élève ajouté ici apparaît dans toutes les évaluations de la classe.</p></div><div class="row">'+btn("Importer un CSV","import-csv")+btn("Coller une liste","paste-students")+btn("+ Ajouter un élève","add-student","primary")+'</div></div>'+
+ (list.length?'<div class="student-grid">'+list.map(s=>'<div class="student-line"><span>'+esc(s.name)+sexTag(s)+'</span>'+btn("Modifier","edit-student:"+s.id,"small quiet")+btn("Supprimer","delete-student:"+s.id,"small quiet danger")+'</div>').join("")+'</div>':'<div class="empty"><p>Aucun élève dans cette classe pour l’instant.</p></div>');
+},
+storage(){
+ const n=storageBytes(),drawings=data.classes.flatMap(c=>c.tables.flatMap(t=>Object.values(t.results||{}))).filter(r=>r.drawing).length;
+ const items=data.classes.flatMap(c=>c.tables.map(t=>({c,t})));
+ return '<div class="crumbs">'+btn("← Mes classes","classes","quiet small")+'</div><div class="page-head"><h1>Stockage et sauvegardes</h1></div><div class="sheet"><h2>'+storageLabel(n)+' de données</h2><p>'+esc(storageWarning(n))+'</p><p class="muted small-text">'+plural(drawings,"note manuscrite")+'. '+esc(backupAge())+' Un navigateur garde environ 5 Mo pour ce classeur.</p><div class="row" style="margin-top:12px">'+btn("Faire une sauvegarde","export-json","primary")+btn("Restaurer une sauvegarde","import-json")+'</div></div><div class="section-head"><h2>Évaluations</h2></div>'+
+ (items.length?'<div class="eval-list">'+items.map(({c,t})=>{const count=Object.keys(t.results||{}).filter(id=>hasObservation(t,id)).length;return '<div class="eval-row"><div><h3>'+esc(t.name)+'</h3><p>'+esc(c.name)+', '+plural(count,"élève")+' avec observations</p></div><div class="row">'+btn("Archiver en HTML","export-storage:"+c.id+":"+t.id,"small")+btn("Vider les observations","clear-results:"+c.id+":"+t.id,"small danger")+'</div></div>'}).join("")+'</div>':'<div class="empty"><p>Aucune évaluation pour l’instant.</p></div>');
+},
+setup(){
+ const t=tab(),list=t.observables;
+ return evalHead()+'<div class="page-head"><div><h2>Compétences évaluées</h2><p class="muted">Degrés de maîtrise de 1 à 4, individuels ou par groupe.</p></div>'+competencyActions()+'</div>'+
+ (list.length?'<div class="comp-list">'+list.map(o=>'<div class="comp-row"><div><h3>'+esc(o.name)+'</h3><span class="tag">'+esc(referenceLevelLabel(resolvedReference(o)))+'</span> <span class="tag">'+(observableScope(o)==="collective"?"Par groupe":"Par élève")+'</span></div>'+btn("Modifier les critères","edit-observable:"+o.id,"small")+'</div>').join("")+'</div>':'<div class="empty"><p>Choisis des compétences dans le catalogue par APSA, ou crée les tiennes. Tu peux aussi observer sans compétence.</p>'+btn("Ouvrir le catalogue APSA","catalog-apsa","primary")+'</div>')+
+ '<div class="row" style="margin-top:18px">'+btn("Composer les groupes","tab:terrain")+btn("Observer","tab:observation","primary")+'</div>';
+},
+terrain(){
+ const c=cls(),t=tab(),groups=t.groups;
+ const unique=new Set();let changed=false;
+ groups.forEach(g=>{const before=g.studentIds.length;g.studentIds=g.studentIds.filter(sid=>{if(unique.has(sid))return false;unique.add(sid);return true});if(before!==g.studentIds.length)changed=true});
+ if(changed)save();
+ const out=s=>STATUS[t.results[s.id]?.status];
+ const chip=st=>'<span class="chip'+(terrainSelection.has(st.id)?" picked":"")+(out(st)?" out":"")+'"><button type="button" class="chip-name" aria-pressed="'+terrainSelection.has(st.id)+'" data-drag-student="'+esc(st.id)+'" data-action="terrain-pick:'+esc(st.id)+'">'+esc(st.name)+sexTag(st)+'</button><button type="button" class="chip-open" data-action="terrain-student-open:'+esc(st.id)+'" aria-label="Ouvrir la fiche de '+esc(st.name)+'">↗</button></span>';
+ const free=[...c.students].sort(byName).filter(st=>!unique.has(st.id));
+ const n=terrainSelection.size;
+ let html=evalHead()+'<div class="page-head"><div><h2>Composer les groupes</h2><p class="muted">Touche des élèves pour les sélectionner, ou maintiens un nom appuyé pour le glisser.</p></div><div class="row">'+btn("Groupes automatiques","auto-groups")+btn("+ Groupe vide","terrain-new")+'</div></div>';
+ if(n)html+='<div class="select-bar"><strong>'+plural(n,"élève")+' '+(n>1?"sélectionnés":"sélectionné")+'</strong>'+btn("Créer un groupe","terrain-create-selected","primary small")+btn("Retirer des groupes","terrain-move:pool","small")+btn("Annuler","terrain-clear","small quiet")+'</div>';
+ html+='<div class="board"><section class="zone" data-drop-zone="pool"><div class="zone-head"><h2>Sans groupe ('+free.length+')</h2></div><div class="zone-body"><div class="people">'+free.map(chip).join("")+'</div>'+(free.length?"":'<p class="muted small-text">Tous les élèves sont dans un groupe.</p>')+'</div></section>';
+ html+=groups.map(g=>'<section class="zone" data-drop-zone="'+esc(g.id)+'"><div class="zone-head" '+bibStyle(g)+'><h2>'+esc(g.name)+' ('+g.studentIds.length+')</h2>'+btn("Modifier","terrain-rename:"+g.id,"small")+'</div><div class="zone-body"><div class="people">'+g.studentIds.map(id=>c.students.find(st=>st.id===id)).filter(Boolean).map(chip).join("")+'</div><div class="zone-actions">'+(n?btn("Ajouter ici ("+n+")","terrain-move:"+g.id,"small primary"):"")+btn("Observer ce groupe","terrain-observe:"+g.id,"small")+'</div></div></section>').join("")+'</div>';
+ return html;
+},
+observation(){
+ const c=cls(),t=tab(),groups=t.groups;
+ return evalHead()+obsSwitch()+(groups.length?'<div class="group-grid">'+groups.map(g=>'<button type="button" class="group-card" data-action="observation-open:'+esc(g.id)+'"><span class="bib" '+bibStyle(g)+'><span>'+esc(g.name)+'</span><span>'+g.studentIds.length+'</span></span><p>'+g.studentIds.map(id=>c.students.find(st=>st.id===id)?.name||"").filter(Boolean).map(esc).join(", ")+'</p></button>').join("")+'</div>':'<div class="empty"><p>Aucun groupe dans cette évaluation.</p>'+btn("Composer les groupes","tab:terrain","primary")+'</div>');
+},
+"observation-group"(){
+ const c=cls(),t=tab(),g=t.groups.find(x=>x.id===observationGroupId);
+ if(!g){view.page="observation";return pages.observation()}
+ const members=g.studentIds.map(id=>c.students.find(st=>st.id===id)).filter(Boolean);
+ const collective=t.observables.some(o=>observableScope(o)==="collective");
+ return evalHead()+'<div class="row" style="margin-bottom:10px">'+btn("← Tous les groupes","observation-back","quiet small")+'</div><div class="bib-head" '+bibStyle(g)+'><span>'+esc(g.name)+'</span>'+btn("Modifier le groupe","terrain-rename:"+g.id,"small")+'</div>'+
+ '<div class="'+(collective?"two-col":"")+'"><section class="sheet"><label class="field">Observation collective<textarea data-observation-group="'+esc(g.id)+'" placeholder="Coopération, sécurité, organisation…">'+esc(g.comment||"")+'</textarea></label></section>'+(collective?competencyPanel(t,g.levels||{},"collective",g.id):"")+'</div>'+
+ '<div class="student-cards">'+members.map(st=>{const a=t.results[st.id]||{};return '<section class="student-card"><div class="student-card-head"><strong>'+esc(st.name)+'</strong>'+btn("Fiche complète","observation-student:"+st.id,"small")+'</div><label class="field">Note /20'+noteInput(st.id,a)+'</label><label class="field">Observation<textarea data-observation-student="'+esc(st.id)+'" placeholder="Ce que j’observe…">'+esc(a.comment||"")+'</textarea></label>'+competencyPanel(t,a.levels||{},"individual",st.id,true)+'</section>'}).join("")+'</div>';
+},
+"observation-individual"(){
+ const c=cls(),t=tab(),students=[...c.students].sort(byName),done=students.filter(s=>hasObservation(t,s.id)||t.results[s.id]?.status).length;
+ return evalHead()+obsSwitch()+(students.length?'<div class="progress"><span>'+done+' sur '+students.length+'</span><div class="progress-bar"><span style="width:'+Math.round(done/students.length*100)+'%"></span></div></div><div class="obs-list">'+students.map(st=>'<button type="button" class="obs-row" data-action="individual-student:'+esc(st.id)+'"><span>'+esc(st.name)+'</span>'+studentState(t,st.id)+'</button>').join("")+'</div>':noStudents());
+},
+"observation-student"(){
+ const c=cls(),t=tab(),st=c.students.find(x=>x.id===observationStudentId);
+ if(!st){view.page="observation-individual";return pages["observation-individual"]()}
+ const g=t.groups.find(x=>x.id===observationGroupId),a=t.results[st.id]||{};
+ const order=(g?g.studentIds.map(id=>c.students.find(s=>s.id===id)).filter(Boolean):[...c.students].sort(byName)),i=order.findIndex(s=>s.id===st.id),prev=order[i-1],next=order[i+1];
+ const status=[["","Présent"],["absent","Absent"],["dispense","Dispensé"]].map(([k,l])=>'<button type="button" data-status="'+k+'" aria-pressed="'+((a.status||"")===k)+'" data-action="set-status:'+esc(st.id)+':'+k+'">'+l+'</button>').join("");
+ const panel=competencyPanel(t,a.levels||{},"individual",st.id);
+ return evalHead()+'<div class="row" style="margin-bottom:10px">'+btn(g?"← "+esc(g.name):"← Liste des élèves","observation-student-back","quiet small")+'</div>'+
+ '<div class="sheet-nav">'+(prev?btn("‹ <span>"+esc(prev.name)+"</span>","go-student:"+prev.id):'<span></span>')+'<div><h2>'+esc(st.name)+'</h2><span class="muted small-text">'+(i+1)+' sur '+order.length+'</span></div>'+(next?btn("<span>"+esc(next.name)+"</span> ›","go-student:"+next.id,"primary"):'<span></span>')+'</div>'+
+ '<div class="two-col"><section class="sheet"><div class="seg status-seg" role="group" aria-label="Présence">'+status+'</div><label class="field">Note /20'+noteInput(st.id,a)+'</label><label class="field">Observation<textarea class="obs-text" data-observation-student="'+esc(st.id)+'" placeholder="Ce que j’observe pendant l’activité…">'+esc(a.comment||"")+'</textarea></label>'+btn(a.drawing?"Modifier la note manuscrite":"Écrire à la main","draw:"+st.id)+(a.drawing?'<img class="drawing-preview" alt="Note manuscrite de '+esc(st.name)+'" src="'+esc(safeImage(a.drawing))+'">':"")+'</section>'+panel+'</div>';
+},
+table(){
+ const c=cls(),t=tab(),students=[...c.students].sort(byName),ind=t.observables.filter(o=>observableScope(o)==="individual");
+ const notes=students.map(s=>parseNote(t.results[s.id]?.note)).filter(n=>n!==null),absent=students.filter(s=>t.results[s.id]?.status).length;
+ const mean=notes.length?(notes.reduce((x,y)=>x+y,0)/notes.length).toFixed(2).replace(".",","):"–";
+ return evalHead()+'<div class="page-head"><h2>Bilan de l’évaluation</h2><div class="row">'+btn("Exporter les notes (CSV)","export-csv")+btn("Archiver en HTML","export-html")+'</div></div><div class="stats"><div><strong>'+notes.length+'/'+students.length+'</strong>élèves notés</div><div><strong>'+mean+'</strong>moyenne de classe</div><div><strong>'+absent+'</strong>absents ou dispensés</div></div>'+
+ (students.length?'<div class="tablewrap"><table><thead><tr><th>Élève</th>'+ind.map(o=>'<th>'+esc(o.name)+'</th>').join("")+'<th>Moyenne /4</th><th>Note /20</th><th>Observation</th></tr></thead><tbody>'+students.map(s=>{
+  const a=t.results[s.id]||{},m=degreeMean(ind,a);
+  return '<tr><td>'+esc(s.name)+(STATUS[a.status]?' <span class="state '+a.status+'">'+STATUS[a.status]+'</span>':"")+'</td>'+ind.map(o=>'<td><div class="mini-degrees">'+[1,2,3,4].map(n=>'<button type="button" class="degree d'+n+'" aria-pressed="'+(a.levels?.[o.id]===n)+'" aria-label="'+esc(s.name)+', '+esc(o.name)+', degré '+n+'" data-action="level:'+esc(s.id)+':'+esc(o.id)+':'+n+'">'+n+'</button>').join("")+'</div></td>').join("")+'<td><b>'+(m||"–")+'</b></td><td>'+noteInput(s.id,a,"input")+'</td><td><input class="input" data-observation-student="'+esc(s.id)+'" value="'+esc(a.comment||"")+'" aria-label="Observation de '+esc(s.name)+'"></td></tr>'}).join("")+'</tbody></table></div>':noStudents());
+}
+};
+const segBtn=(id,label,n)=>'<button type="button" data-action="select-trimester:'+id+'" aria-pressed="'+(activeTrimester===id)+'">'+label+'<b>'+n+'</b></button>';
+const noStudents=()=>'<div class="empty"><p>Ajoute d’abord les élèves de cette classe.</p>'+btn("Élèves","students","primary")+'</div>';
+const noteInput=(sid,a,cls="")=>'<input class="note-input '+cls+'" type="number" inputmode="decimal" min="0" max="20" step=".25" data-observation-note="'+esc(sid)+'" value="'+esc(a.note??"")+'" aria-label="Note sur 20">';
+const safeImage=v=>/^data:image\/(png|jpeg|webp);base64,/.test(v||"")?v:"";
+function parseNote(v){if(v===""||v==null)return null;const n=Number(String(v).replace(",","."));return Number.isFinite(n)?n:null}
+function degreeMean(items,a){const vals=items.map(o=>Number(a.levels?.[o.id]||0)).filter(Boolean);return vals.length?(vals.reduce((x,y)=>x+y,0)/vals.length).toFixed(2).replace(".",","):""}
+function evalRow(t){
+ const c=cls(),seen=Object.keys(t.results).filter(id=>hasObservation(t,id)).length;
+ return '<article class="eval-row"><div><h3>'+esc(t.name)+'</h3><p>'+plural(t.observables.length,"compétence")+', '+plural(t.groups.length,"groupe")+', '+seen+'/'+c.students.length+' élèves observés</p></div>'+btn("Ouvrir","open-table:"+t.id,"primary")+menu("Options de "+t.name,btn("Renommer ou changer de trimestre","edit-table:"+t.id,"small")+btn("Réutiliser dans une autre classe","reuse-table:"+t.id,"small")+btn("Dupliquer sans les notes","duplicate-table:"+t.id,"small")+btn("Archiver en HTML","export-table:"+t.id,"small")+btn("Supprimer l’évaluation","delete-table:"+t.id,"small danger"))+'</article>';
+}
+function evalHead(){
+ const c=cls(),t=tab(),p=view.page;
+ const active=p==="setup"?"setup":p==="terrain"?"terrain":p==="table"?"table":"observation";
+ const item=(id,label)=>'<button type="button" data-action="tab:'+id+'"'+(active===id?' aria-current="page"':"")+'>'+label+'</button>';
+ return '<header class="eval-head"><div class="eval-title"><div class="crumbs">'+btn("← "+esc(c.name),"open-class:"+c.id,"quiet small")+'</div><h1>'+esc(t.name)+'</h1></div><nav class="tabs" aria-label="Étapes de l’évaluation">'+item("setup","Compétences")+item("terrain","Groupes")+item("observation","Observer")+item("table","Bilan")+'</nav></header>';
+}
+function obsSwitch(){
+ const p=view.page;
+ return '<div class="seg" role="group" aria-label="Mode d’observation" style="margin-bottom:14px"><button type="button" data-action="observation-start" aria-pressed="'+(p==="observation")+'">Par groupe</button><button type="button" data-action="observation-individual-start" aria-pressed="'+(p==="observation-individual")+'">Par élève</button></div>';
+}
+function daysSinceBackup(){return data.lastBackup?Math.floor((Date.now()-new Date(data.lastBackup))/864e5):null}
+function backupAge(){const d=daysSinceBackup();return d===null?"Aucune sauvegarde enregistrée depuis cet appareil.":d===0?"Dernière sauvegarde aujourd’hui.":"Dernière sauvegarde il y a "+plural(d,"jour")+"."}
+function backupNotice(){
+ const has=data.classes.some(c=>c.students.length),d=daysSinceBackup();
+ if(noticeDismissed||!has||(d!==null&&d<BACKUP_REMINDER_DAYS))return "";
+ return '<div class="notice"><p>'+esc(backupAge())+' Tes données n’existent que sur cet appareil.</p><div class="row">'+btn("Faire une sauvegarde","export-json","primary small")+btn("Plus tard","dismiss-notice","small quiet")+'</div></div>';
+}
+const isIOS=()=>/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const isStandalone=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+function installNotice(){
+ let hidden=false;try{hidden=!!localStorage.getItem(KEY+"-install-vu")}catch{}
+ if(hidden||!isIOS()||isStandalone())return "";
+ return '<div class="notice"><p>Sur iPad, Safari peut effacer les données d’un site peu visité. Installe le classeur sur l’écran d’accueil pour les protéger.</p><div class="row">'+btn("Voir comment","install-info","small primary")+btn("Masquer","dismiss-install","small quiet")+'</div></div>';
+}
+function render(){
+ const page=pages[view.page]&&(!["class","students"].includes(view.page)||cls())&&(!["setup","terrain","observation","observation-group","observation-individual","observation-student","table"].includes(view.page)||tab())?view.page:"classes";
+ view.page=page;
+ const open=[...document.querySelectorAll("details[data-keep][open]")].map(d=>d.dataset.keep);
+ const pageKey=page+view.classId+view.tableId+observationStudentId+observationGroupId,y=scrollY;
+ $("app").innerHTML='<div class="app"><header class="topbar"><button type="button" class="brand" data-action="classes"><img src="assets/icon.svg" alt=""><span>Mon Classeur Prof</span></button><div class="topbar-right"><span class="status" id="status"></span><details class="menu"><summary class="btn small">Options</summary><div class="menu-list">'+btn("Faire une sauvegarde","export-json","small")+btn("Restaurer une sauvegarde","import-json","small")+btn("Stockage","storage","small")+btn("Installer sur l’appareil","install-info","small")+btn("Confidentialité","privacy-info","small")+'</div></details></div></header><main class="wrap">'+pages[page]()+'</main></div>';
+ showStatus();
+ document.querySelectorAll("details[data-keep]").forEach(d=>{if(open.includes(d.dataset.keep))d.open=true});
+ if(pageKey!==lastPageKey){scrollTo(0,0);lastPageKey=pageKey}else scrollTo(0,y);
+}
+
+/* ---------- Catalogue APSA et critères ---------- */
+/* Catalogue pédagogique : exemples modifiables, pas des citations de textes officiels. */
+const APSA_CATALOG={"Demi-fond":["Réguler son allure de course","Construire et respecter un projet de performance","Analyser ses temps et ajuster son effort","Tenir le rôle de chronométreur ou d’observateur"],"Escalade":["Choisir une voie adaptée à ses ressources","Utiliser ses appuis et placements pour progresser","Gérer sa sécurité et celle de son partenaire","Assurer et communiquer avec son partenaire"],"Natation":["Coordonner respiration et propulsion","Adapter son allure à la distance","Optimiser départ, virages et coulées","Observer et conseiller un partenaire"],"Volley-ball":["Se rendre disponible pour recevoir","Assurer la continuité du jeu","Construire une attaque pertinente","Communiquer avec ses partenaires"],"Badminton":["Varier trajectoires et zones visées","Se replacer après la frappe","Construire et conclure le point","Arbitrer une rencontre"],"Tennis de table":["Maintenir un échange régulier","Varier placements et trajectoires","Se placer et se replacer","Construire le point et arbitrer"],"Football":["Conserver et faire progresser le ballon","Se démarquer et proposer une solution","Défendre et récupérer le ballon","Coopérer dans un projet de jeu"],"Basket-ball":["Progresser collectivement vers le panier","Se démarquer pour recevoir","Choisir un tir favorable","Se replacer et défendre"],"Handball":["Faire progresser collectivement le ballon","Se démarquer et créer un espace","Tirer en position favorable","Se replacer en défense"],"Ultimate":["Se démarquer pour recevoir le disque","Faire progresser le disque par la passe","Défendre sans contact","Respecter l’esprit du jeu et l’auto-arbitrage"],"Pickleball":["Assurer la continuité de l’échange","Varier direction et profondeur des frappes","Se placer efficacement en double","Communiquer avec son partenaire"],"Danse":["Mobiliser le corps de façon expressive","Organiser une phrase chorégraphique","Varier espace, temps et énergie","Interpréter une composition collective"],"Musculation":["Réaliser les exercices en sécurité","Adapter charge et répétitions à un objectif","Contrôler posture et amplitude","Suivre et analyser ses progrès"],"Gymnastique":["Réaliser des éléments maîtrisés","Enchaîner les actions avec fluidité","Contrôler équilibre et réception","Observer et sécuriser un partenaire"],"Course d’orientation":["Lire la carte et choisir un itinéraire","Se repérer sur le terrain","Adapter sa progression","Respecter les consignes de sécurité"],"Sprint / relais":["Accélérer puis maintenir sa vitesse","Optimiser la transmission du témoin","Respecter les zones de transmission","Coopérer dans un projet de relais"]};
+const APSA_CA=[
+ ["CA1 · Performance mesurée",["Demi-fond","Sprint / relais","Natation"]],
+ ["CA2 · Milieux variés",["Escalade","Course d’orientation"]],
+ ["CA3 · Prestation artistique ou acrobatique",["Danse","Gymnastique"]],
+ ["CA4 · Affrontement",["Volley-ball","Badminton","Tennis de table","Pickleball","Football","Basket-ball","Handball","Ultimate"]],
+ ["CA5 · Développement de soi",["Musculation"]]
+];
+function apsaKey(x){return String(x||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/ +/g," ").trim()}
+function apsaDefault(t){const name=apsaKey(t?.name),keys=Object.keys(APSA_CATALOG),ix=keys.findIndex(k=>name.includes(apsaKey(k))||(apsaKey(k).includes(name)&&name.length>3));return ix<0?0:ix}
+const apsaOptions=k=>'<div class="apsa-options">'+(APSA_CATALOG[k]||[]).map((name,i)=>'<label class="check"><input type="checkbox" class="apsa-check" value="'+i+'"><span>'+esc(name)+'</span></label>').join("")+'</div>';
+
+/* Niveau du référentiel (N1 à N4) à ne pas confondre avec le degré de maîtrise évalué (1 à 4). */
+function isCollegeClass(){return /^(?:6|5|4|3)(?![0-9])/i.test(String(cls()?.name||"").trim())}
+function referenceLevels(){return isCollegeClass()?["N1","N2"]:["N3","N4"]}
+function referenceLevelLabel(level){return level+" "+(["N1","N2"].includes(level)?"collège":"lycée")}
+function referenceSelect(selected,id){
+ const levels=referenceLevels(),choice=levels.includes(selected)?selected:levels[0];
+ return '<label class="field">Niveau de compétence (ancien référentiel EPS)<select id="'+id+'">'+levels.map(l=>'<option value="'+l+'"'+(choice===l?" selected":"")+'>'+referenceLevelLabel(l)+'</option>').join("")+'</select></label>';
+}
+function resolvedReference(o){const levels=referenceLevels();return levels.includes(o?.refLevel)?o.refLevel:levels[0]}
+function openApsaCatalog(){
+ const t=tab();if(!t)return;
+ const keys=Object.keys(APSA_CATALOG),ix=apsaDefault(t);
+ const options=APSA_CA.map(([label,items])=>'<optgroup label="'+esc(label)+'">'+items.map(k=>'<option value="'+keys.indexOf(k)+'"'+(keys.indexOf(k)===ix?" selected":"")+'>'+esc(k)+'</option>').join("")+'</optgroup>').join("");
+ modal("Catalogue de compétences",'<label class="field">APSA<select id="apsa-select">'+options+'</select></label>'+referenceSelect(null,"apsa-ref-level")+'<label class="field">Évaluation<select id="apsa-scope"><option value="individual">Par élève</option><option value="collective">Par groupe</option></select></label><div id="apsa-list">'+apsaOptions(keys[ix])+'</div>',()=>{
+  const key=keys[Number($("apsa-select")?.value)],names=APSA_CATALOG[key]||[],picked=[...document.querySelectorAll(".apsa-check:checked")];
+  if(!picked.length){toast("Sélectionne au moins une compétence.");return}
+  const scope=input("apsa-scope")==="collective"?"collective":"individual",refLevel=input("apsa-ref-level");let added=0;
+  picked.forEach(check=>{const name=names[Number(check.value)];if(!name||t.observables.some(o=>apsaKey(o.name)===apsaKey(name)&&observableScope(o)===scope))return;t.observables.push({id:uid(),name,scope,descriptors:expectedDescriptors(name,key,refLevel),apsa:key,refLevel});added++});
+  if(!added){toast("Ces compétences sont déjà dans l’évaluation.");return}
+  save();close();render();toast(plural(added,"compétence")+" "+(added>1?"ajoutées":"ajoutée")+".");
+ },{saveLabel:"Ajouter"});
+}
+/* Interprétations opérationnelles, modifiables ; aucune citation officielle. */
+function specificAction(name,apsa){
+ const n=apsaKey(name),a=apsaKey(apsa);
+ if(n.includes("chor")||a.includes("danse"))return ["Réalise des gestes isolés peu lisibles et n'assume pas son intention.","Enchaîne quelques actions expressives avec des ruptures ou hésitations.","Compose et interprète une séquence cohérente en variant espace, rythme et énergie.","Affirme une intention artistique lisible et ajuste finement ses choix au collectif."];
+ if(n.includes("demarquer"))return ["Reste derrière son défenseur, se déplace tardivement et ne propose pas de réception exploitable.","Cherche un espace libre, mais ses appels restent tardifs ou peu visibles pour le porteur.","Se rend disponible à distance de passe, change de direction et offre une solution claire au bon moment.","Anticipe les déplacements, alterne appels et changements de rythme pour créer régulièrement un espace favorable."];
+ if(n.includes("transmission"))return ["Transmet à l'arrêt ou hors zone, sans repère avec son partenaire.","Transmet dans la zone avec une perte de vitesse nette, sur signal parfois tardif.","Transmet en vitesse dans la zone grâce à des repères de départ et un signal clairs.","Ajuste ses repères au partenaire et conserve la vitesse du témoin tout au long de la transmission."];
+ if(n.includes("progresser le disque"))return ["Tente des passes risquées ou imprécises, sans prendre en compte ses partenaires.","Réalise quelques passes courtes valides, mais lit difficilement l'opposition et les déplacements.","Fait progresser le disque par des passes adaptées, sûres et opportunes vers un partenaire démarqué.","Enchaîne rapidement les passes pertinentes et oriente le jeu pour déséquilibrer la défense."];
+ if(n.includes("defendre sans contact"))return ["Perd son adversaire ou commet des contacts ; ne gêne pas la progression du disque.","Suit son adversaire de manière irrégulière et gêne ponctuellement les passes sans contact.","Se place entre adversaire et espace favorable, suit les déplacements et défend sans contact.","Anticipe les lignes de passe, coordonne son placement avec ses partenaires et récupère sans faute."];
+ if(n.includes("esprit du jeu")||n.includes("auto arbitrage"))return ["Connaît mal les règles et interrompt le jeu par des contestations ou des comportements inadaptés.","Respecte les règles simples avec rappel ; participe parfois à la résolution d'un désaccord.","Applique les règles, annonce ses fautes et règle les désaccords par un échange respectueux.","Favorise un jeu équitable, aide à résoudre les litiges et fait vivre l'auto-arbitrage avec constance."];
+ if(n.includes("allure")||n.includes("projet de performance"))return ["Part trop vite ou trop lentement et ne maintient pas l'allure visée.","Identifie une allure de référence mais présente des écarts importants entre les passages.","Respecte une allure annoncée, exploite les temps intermédiaires et ajuste son effort.","Anticipe les variations, régule précisément son allure et adapte son projet aux résultats observés."];
+ if(n.includes("temps")||n.includes("chronometreur"))return ["Relève des temps incomplets ou interprète difficilement les écarts.","Recueille des temps simples mais peine à en tirer une décision pour la course.","Mesure avec fiabilité, compare les passages et formule un ajustement pertinent.","Analyse les tendances, justifie les choix d'allure et conseille efficacement un partenaire."];
+ if(n.includes("assurer et")||n.includes("securite")||n.includes("securis"))return ["Oublie des contrôles essentiels ou agit sans appliquer la procédure de sécurité.","Applique les contrôles avec rappels et communique de façon encore irrégulière.","Vérifie systématiquement le matériel et les procédures, communique clairement et agit en sécurité.","Anticipe les risques, maintient des contrôles constants et aide son partenaire à sécuriser son action."];
+ if(n.includes("appui")||n.includes("voie"))return ["Grimpe principalement en traction et hésite longtemps sans anticiper les prises.","Utilise quelques appuis efficaces, mais équilibre et lecture de la voie restent fragiles.","Lit une séquence de prises, transfère son poids et progresse avec des appuis adaptés.","Anticipe plusieurs mouvements, économise ses efforts et adapte finement ses placements à la voie."];
+ if(n.includes("recev")||n.includes("continuite")||n.includes("echange"))return ["Se déplace tard et interrompt souvent l'échange.","Réalise des renvois simples mais manque de régularité dans son placement.","Se place tôt, contrôle la trajectoire et entretient régulièrement l'échange.","Anticipe, varie les réponses et crée des conditions favorables pour poursuivre ou conclure l'échange."];
+ if(n.includes("cooper")||n.includes("communiquer")||n.includes("partenaire"))return ["Agit isolément et communique peu avec ses partenaires.","Coopère sur sollicitation et transmet des informations parfois tardives.","Partage des informations utiles et coordonne ses actions avec celles du groupe.","Anticipe les besoins collectifs, facilite les choix de l'équipe et soutient les partenaires."];
+ if(n.includes("placement")||n.includes("replac"))return ["Reste statique ou se trouve souvent hors de la zone d'action.","Se replace après un délai et ajuste parfois sa position.","Se replace rapidement et choisit une position adaptée à la situation.","Anticipe les trajectoires et optimise son placement pour préparer l'action suivante."];
+ if(n.includes("charge")||n.includes("posture")||a.includes("musculation"))return ["Adopte une posture instable ou une charge inadaptée à sa capacité.","Corrige certains placements sur rappel et adapte parfois la charge.","Contrôle sa posture, sa respiration et le dosage de l'effort en lien avec son objectif.","Régule précisément la charge, analyse ses sensations et ajuste son projet en autonomie."];
+ return [
+  "L'action «"+name+"» reste très irrégulière, inadaptée à la situation ou réalisée sans les repères nécessaires.",
+  "L'action «"+name+"» réussit dans des situations simples, avec aide, mais manque de régularité.",
+  "L'action «"+name+"» est réalisée régulièrement et de façon autonome dans une situation habituelle.",
+  "L'action «"+name+"» est efficace, stable et adaptée à des situations variées, avec des choix justifiés."
+ ];
+}
+function expectedDescriptors(name,apsa,refLevel){
+ const ref=["N1","N2","N3","N4"].includes(refLevel)?refLevel:referenceLevels()[0];
+ const context=ref==="N1"?"dans une situation aménagée avec repères simples":ref==="N2"?"dans une situation de pratique progressivement complexe":ref==="N3"?"dans une situation représentative de l'APSA avec prise de décision autonome":"dans une situation exigeante avec anticipation et adaptation";
+ return specificAction(name,apsa).map((v,i)=>"Degré "+(i+1)+" — "+v+" Attendu observé "+context+".");
+}
+function isGeneratedDescriptor(value){return /^(?:(?:Degré|Niveau|N)\s*[1-4]\s*[·.:–—-]\s*)?(?:Non acquis|En cours|Acquis|Très bien maîtrisé)\s*:\s*/i.test(String(value||""))}
+function actualDescriptors(o){
+ const old=Array.isArray(o?.descriptors)?o.descriptors:[];
+ return expectedDescriptors(o?.name||"",o?.apsa||tab()?.name||"",resolvedReference(o)).map((v,i)=>!old[i]||isGeneratedDescriptor(old[i])?v:old[i]);
+}
+function descriptorFields(o){
+ const drafts=expectedDescriptors(o?.name||"",o?.apsa||tab()?.name||"",resolvedReference(o)),existing=o?.descriptors||[];
+ return [1,2,3,4].map(n=>field("Degré de maîtrise "+n,"fdesc"+n,existing[n-1]&&!isGeneratedDescriptor(existing[n-1])?existing[n-1]:drafts[n-1])).join("");
+}
+function fillSuggestedDescriptors(){
+ const name=input("fname");
+ if(!name){toast("Indique d’abord le nom de la compétence.");return}
+ if([1,2,3,4].some(n=>input("fdesc"+n))&&!confirm("Remplacer les critères affichés par une nouvelle proposition ?"))return;
+ expectedDescriptors(name,tab()?.name||"",input("freflevel")).forEach((v,i)=>{const el=$("fdesc"+(i+1));if(el)el.value=v});
+}
+function observableScope(o){return o.scope==="collective"?"collective":"individual"}
+const levelTitle=(o,n)=>actualDescriptors(o)[n-1];
+const degreeText=(o,n)=>String(levelTitle(o,n)).replace(new RegExp("^Degré\\s*"+n+"\\s*[—–·:-]\\s*"),"");
+function competencyActions(){return '<div class="row">'+btn("Catalogue APSA","catalog-apsa","primary")+btn("Créer une compétence","add-observable")+'</div>'}
+function criterionDetails(o,target){
+ return '<details class="criteria" data-keep="crit:'+esc(target)+':'+esc(o.id)+'"><summary>Voir les critères</summary>'+[1,2,3,4].map(n=>'<div class="criterion c'+n+'"><b>'+n+'</b><span>'+esc(degreeText(o,n))+'</span></div>').join("")+'<p class="criteria-note">Repères pédagogiques inspirés des anciens programmes EPS, modifiables et non officiels.</p></details>';
+}
+function competencyPanel(t,values,scope,target,compact){
+ const items=t.observables.filter(o=>observableScope(o)===scope),title=scope==="collective"?"Compétences du groupe":"Compétences";
+ if(!items.length)return compact?"":'<section class="comp-panel"><h3>'+title+'</h3><p class="muted small-text">Aucune compétence à évaluer.</p>'+btn("Ajouter des compétences","tab:setup","small")+'</section>';
+ return '<section class="comp-panel"'+(compact?' style="border:0;padding:0"':"")+'>'+(compact?"":'<h3>'+title+'</h3>')+items.map(o=>{
+  const current=values?.[o.id];
+  return '<div class="comp-item"><div class="comp-name">'+esc(o.name)+'</div><div class="degrees">'+[1,2,3,4].map(n=>'<button type="button" class="degree d'+n+'" data-action="competency-level:'+scope+':'+esc(target)+':'+esc(o.id)+':'+n+'" aria-label="'+esc(o.name)+', degré '+n+'" title="'+esc(degreeText(o,n))+'" aria-pressed="'+(current===n)+'">'+n+'</button>').join("")+'</div>'+criterionDetails(o,target)+'</div>'}).join("")+'</section>';
+}
+function updateResult(sid,fn,later){const t=tab();if(!t.results[sid])t.results[sid]={levels:{},note:"",comment:"",drawing:""};fn(t.results[sid]);if(later)saveSoon();else save()}
+
+/* ---------- Exports ---------- */
+function exportFile(name,content,mime){const blob=new Blob([content],{type:mime}),u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500)}
+const safeName=x=>x.normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-zA-Z0-9_-]+/g,"-").slice(0,55);
+const today=()=>new Date().toISOString().slice(0,10);
+function exportBackup(){data.lastBackup=new Date().toISOString();save();exportFile("mon-classeur-prof-sauvegarde-"+today()+".json",JSON.stringify(data,null,2),"application/json");render();toast("Sauvegarde créée. Range-la hors de cet appareil.")}
+function csvCell(v){let s=String(v??"");if(/^[=+\-@]/.test(s))s="'"+s;return /[;"\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
+function exportCsv(c,t){
+ const ind=t.observables.filter(o=>observableScope(o)==="individual");
+ const rows=[["Élève","Statut",...ind.map(o=>o.name),"Moyenne /4","Note /20","Observation"]];
+ [...c.students].sort(byName).forEach(s=>{const a=t.results[s.id]||{};rows.push([s.name,STATUS[a.status]||"",...ind.map(o=>a.levels?.[o.id]||""),degreeMean(ind,a),String(a.note??"").replace(".",","),a.comment||""])});
+ exportFile("notes-"+safeName(c.name)+"-"+safeName(t.name)+"-"+today()+".csv","﻿"+rows.map(r=>r.map(csvCell).join(";")).join("\r\n"),"text/csv;charset=utf-8");
+}
+function archiveHtml(tableId){
+ const c=cls(),t=c?.tables.find(x=>x.id===tableId);if(!c||!t){toast("Ouvre une évaluation avant de l’archiver.");return}
+ const e=esc,students=[...c.students].sort(byName),groups=t.groups,results=t.results;
+ const degree=(o,n)=>'<p>'+e(o.name)+' : <b>degré '+n+'</b>, '+e(degreeText(o,n))+'</p>';
+ const style='*{box-sizing:border-box}body{margin:0;background:#eef1f4;color:#14263d;font:17px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:900px;margin:auto;padding:24px 16px 60px}header{background:#14263d;color:#fff;padding:24px;border-radius:8px;border-bottom:6px solid #f5c400;margin-bottom:20px}header h1{margin:0 0 6px;font-size:28px}header p{margin:0;color:#d5dfe9}.box,.student{background:#fff;border:1px solid #d3dbe4;border-radius:8px;margin:8px 0;overflow:hidden}.box{padding:14px 16px}.box h2{font-size:18px;margin:0 0 6px}.student summary{display:flex;align-items:center;gap:10px;cursor:pointer;padding:14px 16px;font-weight:700}.student .body{padding:14px 16px;border-top:1px solid #d3dbe4}.student img{max-width:100%;height:auto;border:1px solid #d3dbe4;border-radius:8px}.tag{background:#e4eef8;color:#134680;padding:2px 8px;border-radius:5px;font-size:14px;margin-left:auto}.label{font-size:14px;font-weight:700;color:#46586d;margin-top:10px}pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:16px 0 8px}.toolbar button{border:1.5px solid #aab7c6;background:#fff;border-radius:8px;padding:10px 14px;font:inherit;font-weight:700}.muted{color:#46586d;font-size:15px}@media print{body{background:#fff}.toolbar button{display:none}.student{break-inside:avoid}}';
+ const parts=['<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+e(c.name)+', '+e(t.name)+'</title><style>'+style+'</style></head><body><main><header><h1>'+e(t.name)+'</h1><p>'+e(c.name)+', '+e(data.year)+'. Archivé le '+e(new Date().toLocaleString("fr-FR"))+'</p></header>'];
+ groups.forEach(g=>{
+  const names=g.studentIds.map(id=>students.find(st=>st.id===id)).filter(Boolean).map(st=>st.name);
+  const items=t.observables.filter(o=>observableScope(o)==="collective"&&g.levels?.[o.id]);
+  parts.push('<section class="box"><h2>'+e(g.name)+'</h2><p class="muted">'+e(names.join(", "))+'</p>'+(g.comment?'<pre>'+e(g.comment)+'</pre>':"")+items.map(o=>degree(o,g.levels[o.id])).join("")+'</section>');
+ });
+ parts.push('<div class="toolbar"><span class="muted">'+students.length+' élèves</span><button type="button" onclick="document.querySelectorAll(\'.student\').forEach(x=>x.open=!x.open)">Tout déplier ou replier</button></div>');
+ students.forEach(st=>{
+  const r=results[st.id]||{},note=r.note!==""&&r.note!=null?String(r.note):"",rated=t.observables.filter(o=>observableScope(o)==="individual"&&r.levels?.[o.id]);
+  parts.push('<details class="student"><summary><span>'+e(st.name)+'</span>'+(STATUS[r.status]?'<span class="tag">'+STATUS[r.status]+'</span>':"")+(note?'<span class="tag">'+e(note)+'/20</span>':"")+'</summary><div class="body">');
+  if(rated.length)parts.push('<div class="label">Compétences</div>'+rated.map(o=>degree(o,r.levels[o.id])).join(""));
+  if(r.comment)parts.push('<div class="label">Observation</div><pre>'+e(r.comment)+'</pre>');
+  if(safeImage(r.drawing))parts.push('<div class="label">Note manuscrite</div><img alt="Note manuscrite" src="'+r.drawing+'">');
+  if(!r.comment&&!safeImage(r.drawing)&&!note&&!rated.length)parts.push('<p class="muted">Aucune observation enregistrée.</p>');
+  parts.push('</div></details>');
+ });
+ parts.push('<p class="muted">Archive consultable sans connexion. Elle contient des données d’élèves : conserve-la dans un espace privé.</p></main><script>addEventListener("beforeprint",function(){document.querySelectorAll(".student").forEach(function(x){x.open=true})})<\/script></body></html>');
+ exportFile("evaluation-"+safeName(c.name)+"-"+safeName(t.name)+"-"+today()+".html",parts.join(""),"text/html;charset=utf-8");
+}
+
+/* ---------- Note manuscrite ---------- */
+function draw(sid){
+ const a=tab().results[sid]||{};let changed=false;
+ modal("Note manuscrite",'<canvas id="ink" width="1000" height="500"></canvas><div class="row" style="margin-top:10px">'+btn("Effacer","clear-canvas")+'<span class="muted small-text">Au stylet ou au doigt. La paume est ignorée dès que le stylet est utilisé.</span></div>',()=>{
+  if(changed)updateResult(sid,r=>{r.drawing=$("ink").dataset.blank==="1"?"":$("ink").toDataURL("image/png")});
+  close();render();
+ },{wide:true});
+ const ink=$("ink"),ctx=ink.getContext("2d");
+ ctx.lineWidth=3.5;ctx.lineCap="round";ctx.lineJoin="round";ctx.strokeStyle="#193b68";ctx.fillStyle="#fff";ctx.fillRect(0,0,ink.width,ink.height);
+ if(safeImage(a.drawing)){const img=new Image();img.onload=()=>ctx.drawImage(img,0,0,ink.width,ink.height);img.src=a.drawing}
+ let active=null,last=null,penSeen=false;
+ const pt=e=>{const r=ink.getBoundingClientRect();return{x:(e.clientX-r.left)*ink.width/r.width,y:(e.clientY-r.top)*ink.height/r.height}};
+ const line=(p,q)=>{ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke()};
+ ink.onpointerdown=e=>{if(e.pointerType==="pen")penSeen=true;if(active!==null||(penSeen&&e.pointerType==="touch"))return;e.preventDefault();active=e.pointerId;ink.setPointerCapture(active);last=pt(e);line(last,{x:last.x+.1,y:last.y+.1});changed=true;ink.dataset.blank="0"};
+ ink.onpointermove=e=>{if(e.pointerId!==active)return;const list=e.getCoalescedEvents?.()||[e];(list.length?list:[e]).forEach(ev=>{const p=pt(ev);line(last,p);last=p})};
+ ink.onpointerup=ink.onpointercancel=e=>{if(e.pointerId===active)active=null};
+ window._markInk=()=>{changed=true;ink.dataset.blank="1"};
+}
+
+/* ---------- Groupes ---------- */
+function autoGroups(){
+ const c=cls(),t=tab(),hasObs=t.groups.some(g=>g.comment||Object.values(g.levels||{}).some(Boolean));
+ modal("Groupes automatiques",field("Nombre de groupes","fcount",Math.min(t.groups.length||4,Math.max(c.students.length,1)),"number",'inputmode="numeric" min="1"')+'<label class="check"><input type="checkbox" id="fmix" checked>Équilibrer filles et garçons</label><label class="check"><input type="checkbox" id="fpresent" checked>Laisser de côté les absents et dispensés</label><p class="muted small-text">La composition actuelle des groupes sera remplacée.'+(hasObs?" Les groupes en trop perdront leur observation collective.":"")+'</p>',()=>{
+  const n=Math.floor(Number(input("fcount")));
+  if(!(n>=1)){toast("Indique un nombre de groupes.");return}
+  let pool=c.students;
+  if($("fpresent").checked)pool=pool.filter(s=>!t.results[s.id]?.status);
+  if(!pool.length){toast("Aucun élève disponible.");return}
+  const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+  const ordered=$("fmix").checked?[...shuffle(pool.filter(s=>s.sex==="F")),...shuffle(pool.filter(s=>s.sex==="M")),...shuffle(pool.filter(s=>s.sex!=="F"&&s.sex!=="M"))]:shuffle(pool);
+  t.groups=t.groups.slice(0,n);
+  while(t.groups.length<n)t.groups.push({id:uid(),name:nextGroupName(t),color:groupColors[t.groups.length%groupColors.length],studentIds:[],comment:""});
+  t.groups.forEach(g=>{g.studentIds=[]});
+  ordered.forEach((s,i)=>t.groups[i%n].studentIds.push(s.id));
+  terrainSelection.clear();save();close();render();toast(plural(n,"groupe")+" "+(n>1?"créés":"créé")+".");
+ },{saveLabel:"Créer les groupes"});
+}
+let terrainDrag=null,terrainDragTimer=null,terrainDragSuppressUntil=0;
+function terrainDropStudent(sid,destination){
+ const t=tab(),c=cls();if(view.page!=="terrain"||!t||!c||!c.students.some(st=>st.id===sid))return;
+  const target=destination==="pool"||destination==="selection"?null:t.groups.find(g=>g.id===destination);
+ if(!target&&destination!=="pool"&&destination!=="selection")return;
+ if(destination==="selection"){terrainSelection.add(sid);render();return}
+ t.groups.forEach(g=>g.studentIds=(g.studentIds||[]).filter(x=>x!==sid));
+ terrainSelection.delete(sid);
+ if(target){target.studentIds=target.studentIds||[];target.studentIds.push(sid)}
+ save();render();
+}
+function clearTerrainDrag(){
+ clearTimeout(terrainDragTimer);terrainDragTimer=null;
+ document.querySelectorAll(".terrain-drop-active").forEach(x=>x.classList.remove("terrain-drop-active"));
+ document.querySelectorAll(".terrain-drag-source").forEach(x=>x.classList.remove("terrain-drag-source"));
+ document.querySelector(".terrain-drag-ghost")?.remove();
+ terrainDrag=null;
+}
+document.addEventListener("pointerdown",e=>{
+ const el=e.target.closest("[data-drag-student]");
+ if(!el||view.page!=="terrain"||e.button!==0)return;
+ clearTerrainDrag();
+ terrainDrag={id:el.dataset.dragStudent,el,pointerId:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,active:false};
+ terrainDragTimer=setTimeout(()=>{
+  const d=terrainDrag;if(!d||d.pointerId!==e.pointerId)return;
+  d.active=true;terrainDragSuppressUntil=Date.now()+850;
+  d.el.classList.add("terrain-drag-source");
+  const ghost=document.createElement("div");ghost.className="terrain-drag-ghost";ghost.textContent=d.el.textContent.trim();document.body.appendChild(ghost);d.ghost=ghost;
+  ghost.style.left=d.x+"px";ghost.style.top=d.y+"px";
+  document.querySelectorAll("[data-drop-zone]").forEach(z=>z.classList.add("terrain-drop-active"));
+  if(navigator.vibrate)navigator.vibrate(20);
+ },420);
+},{passive:true});
+document.addEventListener("pointermove",e=>{
+ const d=terrainDrag;if(!d||e.pointerId!==d.pointerId)return;
+ d.x=e.clientX;d.y=e.clientY;
+ if(!d.active){if(Math.hypot(d.x-d.startX,d.y-d.startY)>12){clearTimeout(terrainDragTimer);terrainDragTimer=null}return}
+ if(e.cancelable)e.preventDefault();
+ if(d.ghost){d.ghost.style.left=d.x+"px";d.ghost.style.top=d.y+"px"}
+ document.querySelectorAll(".terrain-drop-hover").forEach(z=>z.classList.remove("terrain-drop-hover"));
+ const z=document.elementFromPoint(d.x,d.y)?.closest("[data-drop-zone]");if(z)z.classList.add("terrain-drop-hover");
+},{passive:false});
+document.addEventListener("pointerup",e=>{
+ const d=terrainDrag;if(!d||e.pointerId!==d.pointerId)return;
+ const active=d.active,sid=d.id,z=active?document.elementFromPoint(e.clientX,e.clientY)?.closest("[data-drop-zone]"):null;
+ if(active){terrainDragSuppressUntil=Date.now()+850;e.preventDefault()}
+ clearTerrainDrag();
+ if(active&&z)terrainDropStudent(sid,z.dataset.dropZone);
+},{capture:true});
+document.addEventListener("pointercancel",()=>clearTerrainDrag());
+/* Pendant un glissement, le doigt déplace l'élève ; le reste du temps, il fait défiler la page. */
+document.addEventListener("touchmove",e=>{if(terrainDrag?.active&&e.cancelable)e.preventDefault()},{passive:false});
+document.addEventListener("click",e=>{if(Date.now()<terrainDragSuppressUntil&&e.target.closest("[data-drag-student]")){e.preventDefault();e.stopImmediatePropagation()}},true);
+
+/* ---------- Saisie ---------- */
+document.addEventListener("input",e=>{
+ const d=e.target.dataset;
+ if(d.observationGroup){const g=tab()?.groups.find(x=>x.id===d.observationGroup);if(g){g.comment=e.target.value;saveSoon()}}
+ else if(d.observationStudent)updateResult(d.observationStudent,r=>{r.comment=e.target.value},true);
+ else if(d.observationNote)updateResult(d.observationNote,r=>{r.note=e.target.value},true);
+});
+document.addEventListener("change",e=>{
+ const d=e.target.dataset;
+ if(d.observationNote){const n=parseNote(e.target.value);if(e.target.value!==""&&(n===null||n<0||n>20)){e.target.value="";updateResult(d.observationNote,r=>{r.note=""});toast("La note doit être comprise entre 0 et 20.")}return}
+ if(e.target.id==="apsa-select"){const el=$("apsa-list");if(el)el.innerHTML=apsaOptions(Object.keys(APSA_CATALOG)[Number(e.target.value)]);return}
+ if(e.target.id==="custom-group-color")window._customColorPicked=true;
+});
+document.addEventListener("keydown",e=>{
+ if(!$("modalhost")?.firstChild)return;
+ if(e.key==="Escape"){e.preventDefault();close()}
+ if(e.key==="Enter"&&e.target.tagName==="INPUT"&&e.target.type!=="file"&&window._modalSave){e.preventDefault();window._modalSave()}
+});
+document.addEventListener("click",e=>{document.querySelectorAll("details.menu[open]").forEach(m=>{if(!m.contains(e.target)||e.target.closest(".menu-list"))m.open=false})},true);
+
+/* ---------- Actions ---------- */
+function go(page,extra={}){view={...view,...extra,page};if(view.tableId&&["setup","terrain","table"].includes(page))lastTab[view.tableId]=page;render()}
+const actions={
+ classes(){view={page:"classes",classId:null,tableId:null};render()},
+ "open-class"(id){view={page:"class",classId:id,tableId:null};activeTrimester=currentTrimester();render()},
+ "select-trimester"(id){activeTrimester=id;render()},
+ "open-table"(id){const t=cls().tables.find(x=>x.id===id);terrainSelection.clear();observationGroupId=null;view.tableId=id;view.page=lastTab[id]||(!t.observables.length?"setup":t.groups.length?"observation":"observation-individual");render()},
+ tab(id){terrainSelection.clear();go(id==="observation"&&!tab().groups.length?"observation-individual":id)},
+ "observation-start"(){go("observation")},
+ "observation-individual-start"(){observationGroupId=null;go("observation-individual")},
+ "individual-student"(id){observationStudentId=id;observationGroupId=null;go("observation-student")},
+ "observation-open"(id){observationGroupId=id;go("observation-group")},
+ "observation-back"(){go("observation")},
+ "observation-student"(id){observationStudentId=id;go("observation-student")},
+ "go-student"(id){observationStudentId=id;go("observation-student")},
+ "terrain-student-open"(id){observationStudentId=id;observationGroupId=tab()?.groups.find(g=>g.studentIds.includes(id))?.id||null;go("observation-student")},
+ "observation-student-back"(){go(observationGroupId?"observation-group":"observation-individual")},
+ students(){go("students")},storage(){go("storage")},
+ "close-modal"(){close()},
+ "submit-modal"(){window._modalSave?.()},
+ "dismiss-notice"(){noticeDismissed=true;render()},
+ "dismiss-install"(){try{localStorage.setItem(KEY+"-install-vu","1")}catch{}render()},
+ year(){modal("Année scolaire",field("Année","fyear",data.year),()=>{data.year=input("fyear")||data.year;save();close();render()})},
+ "add-class"(){classForm(null)},
+ "edit-class"(id){classForm(data.classes.find(x=>x.id===id))},
+ "delete-class"(id){
+  const index=data.classes.findIndex(x=>x.id===id);if(index<0)return;
+  const target=data.classes[index];
+  if(!confirm("Supprimer définitivement la classe « "+target.name+" » ?\n\nSes élèves, évaluations, groupes, notes et observations seront effacés de cet appareil. Fais une sauvegarde avant de continuer."))return;
+  const typed=prompt("Pour confirmer, saisis exactement le nom de la classe : "+target.name);
+  if(typed!==target.name){if(typed!==null)toast("Nom incorrect : suppression annulée.");return}
+  const removed=data.classes.splice(index,1)[0];
+  if(!save()){data.classes.splice(index,0,removed);toast("Suppression non enregistrée : la classe est conservée.");return}
+  actions.classes();
+ },
+ "archive-class"(id){const x=data.classes.find(x=>x.id===id);x.archived=!x.archived;save();render()},
+ "new-trimester"(id){const c=cls();modal("Nouvelle évaluation",field("Activité (ex. Escalade, Volley-ball)","fname")+trimesterOptions(id),()=>{const name=input("fname");if(!name){toast("Donne un nom à l’évaluation.");return}const t={id:uid(),name,trimester:input("ftrimester"),folderId:null,observables:[],results:{},groups:[]};c.tables.push(t);activeTrimester=t.trimester||"unclassified";save();close();go("setup",{tableId:t.id})},{saveLabel:"Créer"})},
+ "edit-table"(id){const c=cls(),t=c.tables.find(x=>x.id===id);modal("Renommer ou changer de trimestre",field("Nom de l’évaluation","fname",t.name)+trimesterOptions(t.trimester)+(c.folders.length?'<label class="field">Dossier<select id="ffolder"><option value="">Aucun</option>'+c.folders.map(f=>'<option value="'+esc(f.id)+'"'+(t.folderId===f.id?" selected":"")+'>'+esc(f.name)+'</option>').join("")+'</select></label>':""),()=>{const name=input("fname");if(!name)return;t.name=name;t.trimester=input("ftrimester");if($("ffolder"))t.folderId=input("ffolder")||null;save();close();render()})},
+ "duplicate-table"(id){const c=cls(),t=c.tables.find(x=>x.id===id),copy=JSON.parse(JSON.stringify(t));copy.id=uid();copy.name=t.name+" (copie)";copy.results={};copy.groups.forEach(g=>{g.id=uid();g.comment="";g.levels={}});c.tables.push(copy);save();render();toast("Évaluation dupliquée sans les notes.")},
+ "reuse-table"(id){
+  const c=cls(),t=c.tables.find(x=>x.id===id),others=data.classes.filter(x=>x.id!==c.id&&!x.archived);
+  if(!others.length){toast("Crée d’abord une autre classe.");return}
+  modal("Réutiliser dans une autre classe",'<p class="muted">Copie le nom et les compétences de « '+esc(t.name)+' ». Les notes et les groupes restent ici.</p><label class="field">Classe<select id="fclass">'+others.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join("")+'</select></label>',()=>{
+   const target=data.classes.find(x=>x.id===input("fclass"));if(!target)return;
+   target.tables.push({id:uid(),name:t.name,trimester:t.trimester,folderId:null,observables:JSON.parse(JSON.stringify(t.observables)),results:{},groups:[]});
+   save();close();render();toast("Évaluation copiée dans "+target.name+".");
+  },{saveLabel:"Copier"});
+ },
+ "delete-table"(id){const c=cls();if(!confirm("Supprimer cette évaluation, ses notes et ses observations ?"))return;c.tables=c.tables.filter(x=>x.id!==id);save();render()},
+ "add-student"(){studentForm(null)},
+ "edit-student"(id){studentForm(cls().students.find(x=>x.id===id))},
+ "delete-student"(id){
+  const c=cls();if(!confirm("Supprimer cet élève ainsi que ses notes et observations dans toutes les évaluations de la classe ?"))return;
+  c.students=c.students.filter(x=>x.id!==id);
+  c.tables.forEach(t=>{delete t.results[id];t.groups.forEach(g=>{g.studentIds=g.studentIds.filter(x=>x!==id)})});
+  save();render();
+ },
+ "paste-students"(){const c=cls();modal("Coller une liste d’élèves",'<label class="field">Un élève par ligne<textarea id="flist" rows="9"></textarea></label>',()=>{const seen=new Set(c.students.map(s=>s.name.toLocaleLowerCase("fr")));let n=0;input("flist").split(/\n/).map(x=>x.replace(/\s+/g," ").trim()).filter(Boolean).forEach(name=>{const k=name.toLocaleLowerCase("fr");if(seen.has(k))return;seen.add(k);c.students.push({id:uid(),name});n++});save();close();render();toast(plural(n,"élève")+" "+(n>1?"ajoutés":"ajouté")+".")},{saveLabel:"Ajouter"})},
+ "catalog-apsa"(){openApsaCatalog()},
+ "prefill-descriptors"(){fillSuggestedDescriptors()},
+ "add-observable"(){observableForm(null)},
+ "edit-observable"(id){const o=tab().observables.find(x=>x.id===id);if(o)observableForm(o)},
+ "delete-observable"(id){if(!confirm("Supprimer cette compétence de l’évaluation ?"))return;tab().observables=tab().observables.filter(o=>o.id!==id);save();close();render()},
+ "competency-level"(scope,target,oid,n,el){
+  const t=tab(),o=t?.observables.find(x=>x.id===oid),num=Number(n);if(!o||observableScope(o)!==scope)return;
+  let value;
+  if(scope==="collective"){const g=t.groups.find(x=>x.id===target);if(!g)return;g.levels=g.levels||{};value=g.levels[oid]=g.levels[oid]===num?null:num;save()}
+  else updateResult(target,r=>{r.levels=r.levels||{};value=r.levels[oid]=r.levels[oid]===num?null:num});
+  /* Mise à jour ciblée : le clavier et le texte en cours restent en place. */
+  el.parentElement.querySelectorAll(".degree").forEach((b,i)=>b.setAttribute("aria-pressed",String(value===i+1)));
+ },
+ level(sid,oid,n){updateResult(sid,r=>{r.levels=r.levels||{};r.levels[oid]=r.levels[oid]===Number(n)?null:Number(n)});render()},
+ "set-status"(sid,status){updateResult(sid,r=>{if(status)r.status=status;else delete r.status});render()},
+ "terrain-pick"(id){if(terrainSelection.has(id))terrainSelection.delete(id);else terrainSelection.add(id);render()},
+ "terrain-clear"(){terrainSelection.clear();render()},
+ "terrain-new"(){newGroup([])},
+ "terrain-create-selected"(){newGroup([...terrainSelection])},
+ "terrain-move"(id){const t=tab(),ids=[...terrainSelection],dest=id==="pool"?null:t.groups.find(g=>g.id===id);if(!ids.length||(id!=="pool"&&!dest))return;t.groups.forEach(g=>{g.studentIds=g.studentIds.filter(sid=>!terrainSelection.has(sid))});if(dest)dest.studentIds.push(...ids);terrainSelection.clear();save();render()},
+ "terrain-rename"(id){
+  const t=tab(),g=t.groups.find(x=>x.id===id);if(!g)return;
+  const palette='<div class="field">Couleur de chasuble</div><div class="palette">'+groupColors.map(color=>'<label class="swatch" style="background:'+color+'"><input type="radio" name="group-color" value="'+color+'"'+(g.color===color?" checked":"")+' aria-label="Couleur '+color+'"><span>✓</span></label>').join("")+'</div>';
+  window._customColorPicked=false;
+  modal("Modifier le groupe",field("Nom du groupe","fname",g.name)+palette+'<label class="check">Autre couleur <input type="color" id="custom-group-color" style="width:56px;height:40px" value="'+groupColor(g)+'"></label><div class="modal-tools">'+btn("Supprimer le groupe","delete-group:"+g.id,"danger small")+'</div>',()=>{g.name=input("fname")||g.name;g.color=window._customColorPicked?$("custom-group-color").value:(document.querySelector('input[name="group-color"]:checked')?.value||g.color);save();close();render()});
+ },
+ "delete-group"(id){if(!confirm("Supprimer ce groupe ? Ses élèves redeviennent sans groupe."))return;tab().groups=tab().groups.filter(x=>x.id!==id);if(observationGroupId===id){observationGroupId=null;if(view.page==="observation-group")view.page="observation"}save();close();render()},
+ "terrain-observe"(id){observationGroupId=id;go("observation-group")},
+ "auto-groups"(){autoGroups()},
+ "rename-folder"(id){const f=cls().folders.find(x=>x.id===id);modal("Renommer le dossier",field("Nom du dossier","fname",f?.name),()=>{const name=input("fname");if(!name)return;f.name=name;save();close();render()})},
+ "delete-folder"(id){const c=cls();if(!confirm("Supprimer ce dossier ? Ses évaluations sont conservées."))return;c.tables.forEach(t=>{if(t.folderId===id)t.folderId=null});c.folders=c.folders.filter(f=>f.id!==id);save();render()},
+ draw(id){draw(id)},
+ "clear-canvas"(){const ink=$("ink");if(ink){const ctx=ink.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,ink.width,ink.height);window._markInk?.()}},
+ "privacy-info"(){modal("Confidentialité",'<p>Tes classes, notes et observations restent dans le navigateur de cet appareil. Rien n’est envoyé sur Internet, et le site ne mesure pas ton activité.</p><p>Les sauvegardes et archives contiennent des données d’élèves. Garde-les dans un espace privé, jamais sur un dépôt GitHub public, et verrouille ton appareil par un code.</p>')},
+ "install-info"(){modal("Installer sur l’appareil",'<p>Une fois installé, le classeur s’ouvre comme une application et fonctionne sans réseau.</p><p><b>Sur iPad</b>, l’application installée ne voit pas les données de Safari. Si tu as déjà des classes dans Safari :</p><ol><li>Dans Safari, ouvre Options puis « Faire une sauvegarde ».</li><li>Touche le bouton Partager, puis « Sur l’écran d’accueil ».</li><li>Ouvre l’application installée, puis « Restaurer une sauvegarde ».</li><li>Vérifie tes classes avant d’effacer quoi que ce soit dans Safari.</li></ol>')},
+ "export-json"(){exportBackup()},
+ "export-html"(){archiveHtml(tab()?.id)},
+ "export-table"(id){archiveHtml(id)},
+ "export-csv"(){exportCsv(cls(),tab())},
+ "export-storage"(id,tid){view.classId=id;archiveHtml(tid);view.classId=null},
+ "clear-results"(id,tid){
+  const tt=data.classes.find(x=>x.id===id)?.tables.find(x=>x.id===tid);if(!tt)return;
+  if(!confirm("As-tu archivé cette évaluation et vérifié le fichier ? Les notes et observations seront effacées de l’application."))return;
+  if(!confirm("Dernière confirmation : effacer les observations de « "+tt.name+" » ? Les élèves et les groupes sont conservés."))return;
+  tt.results={};tt.groups.forEach(g=>{g.comment="";g.levels={}});save();render();
+ },
+ "import-json"(){$("import").click()},
+ "import-csv"(){$("csv-import").click()}
+};
+function classForm(old){modal(old?"Renommer la classe":"Nouvelle classe",field("Classe (ex. 4B, 2A, 1GHI)","fname",old?.name),()=>{const name=input("fname");if(!name){toast("Indique le nom de la classe.");return}if(old)old.name=name;else data.classes.push({id:uid(),name,level:"",description:"",archived:false,students:[],folders:[],tables:[]});save();close();render()})}
+function studentForm(s){const c=cls();modal(s?"Modifier l’élève":"Ajouter un élève",field("Nom et prénom","fname",s?.name)+'<label class="field">Sexe (pour équilibrer les groupes)<select id="fsex"><option value="">Non renseigné</option><option value="F"'+(s?.sex==="F"?" selected":"")+'>Fille</option><option value="M"'+(s?.sex==="M"?" selected":"")+'>Garçon</option></select></label>',()=>{const name=input("fname"),sex=input("fsex")||null;if(!name){toast("Indique le nom de l’élève.");return}if(s){s.name=name;s.sex=sex}else c.students.push({id:uid(),name,sex});save();close();render()})}
+function newGroup(ids){const t=tab();t.groups.forEach(g=>{g.studentIds=g.studentIds.filter(sid=>!ids.includes(sid))});t.groups.push({id:uid(),name:nextGroupName(t),color:groupColors[t.groups.length%groupColors.length],studentIds:ids,comment:""});terrainSelection.clear();save();render()}
+function observableForm(o){
+ const t=tab();
+ const scope='<label class="field">Évaluation<select id="fscope"><option value="individual"'+(o&&observableScope(o)==="collective"?"":" selected")+'>Par élève</option><option value="collective"'+(o&&observableScope(o)==="collective"?" selected":"")+'>Par groupe</option></select></label>';
+ const fields=o?descriptorFields(o):[1,2,3,4].map(n=>field("Degré de maîtrise "+n,"fdesc"+n)).join("");
+ modal(o?"Modifier les critères":"Créer une compétence",field("Compétence","fname",o?.name||"")+referenceSelect(o?.refLevel,"freflevel")+scope+'<div class="modal-tools"><strong>Critères par degré de maîtrise</strong>'+btn("Proposer des critères","prefill-descriptors","small")+'</div><p class="muted small-text">Propositions modifiables. N1 et N2 désignent le collège, N3 et N4 le lycée. Les degrés 1 à 4 évaluent la maîtrise.</p>'+fields+(o?'<div class="modal-tools">'+btn("Supprimer cette compétence","delete-observable:"+o.id,"danger small")+'</div>':""),()=>{
+  const name=input("fname");if(!name){toast("Indique le nom de la compétence.");return}
+  const scopeValue=input("fscope"),refLevel=input("freflevel");let descriptors=[1,2,3,4].map(n=>input("fdesc"+n));
+  const defaults=expectedDescriptors(name,o?.apsa||t.name,refLevel);
+  descriptors=descriptors.map((v,i)=>!v||isGeneratedDescriptor(v)?defaults[i]:v);
+  if(o){o.name=name;o.scope=scopeValue;o.descriptors=descriptors;o.refLevel=refLevel}
+  else t.observables.push({id:uid(),name,scope:scopeValue,descriptors,refLevel});
+  save();close();render();
+ },{wide:true});
+}
+document.addEventListener("click",e=>{
+ const el=e.target.closest("[data-action]");if(!el)return;
+ const [act,...args]=el.dataset.action.split(":");
+ const fn=actions[act];if(fn)fn(...args,el);
+});
+
+/* ---------- Imports ---------- */
+function parseCSV(text,delimiter){
+let rows=[],row=[],cell="",quoted=false;
+text=text.replace(/^\uFEFF/,"");
+for(let i=0;i<text.length;i++){let ch=text[i];if(quoted){if(ch==='"'&&text[i+1]==='"'){cell+='"';i++}else if(ch==='"')quoted=false;else cell+=ch}else if(ch==='"')quoted=true;else if(ch===delimiter){row.push(cell);cell=""}else if(ch==="\n"||ch==="\r"){if(ch==="\r"&&text[i+1]==="\n")i++;row.push(cell);if(row.some(v=>v.trim()))rows.push(row);row=[];cell=""}else cell+=ch}
+row.push(cell);if(row.some(v=>v.trim()))rows.push(row);return rows;
+}
+function readStudentsCSV(text){
+ const first=text.replace(/^﻿/,"").split(/\r?\n/)[0]||"";
+ const delimiter=[";",",","\t"].sort((a,b)=>first.split(b).length-first.split(a).length)[0];
+ const rows=parseCSV(text,delimiter);if(!rows.length)throw Error("Le fichier est vide.");
+ const headers=rows[0].map(v=>v.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,""));
+ const firstIdx=headers.findIndex(h=>/^prenoms?$/.test(h));
+ let idx=headers.findIndex(h=>/^(eleves?|noms?( et prenoms?)?|nom complet|nom prenom|nom de famille|student|name)$/.test(h));
+ if(idx<0)idx=headers.findIndex(h=>h.includes("eleve")||(h.includes("nom")&&!/^prenom/.test(h)));
+ const sexIdx=headers.findIndex(h=>/^(sexe|sex|genre)$/.test(h));
+ const start=idx>=0||firstIdx>=0?1:0;
+ const separate=idx>=0&&firstIdx>=0&&idx!==firstIdx;
+ if(idx<0)idx=firstIdx>=0?firstIdx:0;
+ const seen=new Set();
+ return rows.slice(start).map(r=>{
+  const name=((r[idx]||"")+(separate?" "+(r[firstIdx]||""):"")).replace(/\s+/g," ").trim();
+  const sexRaw=(r[sexIdx]||"").trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+  return {name,sex:/^(masculin|male|m|garcon|g)$/.test(sexRaw)?"M":/^(feminin|female|f|fille)$/.test(sexRaw)?"F":null};
+ }).filter(s=>{const key=s.name.toLocaleLowerCase("fr");if(!key||seen.has(key)||/^eleves?$/i.test(s.name))return false;seen.add(key);return true});
+}
+/* Excel enregistre souvent ses CSV en Windows-1252 : sans ce repli, les accents seraient cassés. */
+async function readTextFile(file){
+ const buffer=await file.arrayBuffer();
+ try{return new TextDecoder("utf-8",{fatal:true}).decode(buffer)}catch{return new TextDecoder("windows-1252").decode(buffer)}
+}
+$("csv-import").addEventListener("change",async e=>{
+ const file=e.target.files?.[0];if(!file)return;
+ try{
+  const c=cls();if(!c)throw Error("Ouvre d’abord une classe.");
+  const names=readStudentsCSV(await readTextFile(file));
+  if(!names.length)throw Error("Aucun élève trouvé dans ce fichier.");
+  const existing=new Set(c.students.map(s=>s.name.trim().toLocaleLowerCase("fr"))),fresh=names.filter(n=>!existing.has(n.name.toLocaleLowerCase("fr")));
+  if(fresh.length&&!confirm("Importer "+plural(fresh.length,"élève")+" dans "+c.name+" ?\n"+plural(names.length-fresh.length,"doublon")+" ignoré(s).\nSeuls le nom, le prénom et le sexe sont conservés.\n\nExemple : "+fresh[0].name))return;
+  fresh.forEach(st=>c.students.push({id:uid(),name:st.name,sex:st.sex}));
+  names.forEach(st=>{const match=c.students.find(x=>x.name.toLocaleLowerCase("fr")===st.name.toLocaleLowerCase("fr"));if(match&&st.sex)match.sex=st.sex});
+  save();render();toast(plural(fresh.length,"élève")+" "+(fresh.length>1?"importés":"importé")+" dans "+c.name+".");
+ }catch(err){alert("Import impossible : "+err.message)}
+ e.target.value="";
+});
+$("import").addEventListener("change",async e=>{
+ const file=e.target.files?.[0];if(!file)return;
+ try{
+  const parsed=JSON.parse(await file.text());
+  if(!Array.isArray(parsed.classes))throw Error("ce fichier n’est pas une sauvegarde du classeur.");
+  if(confirm("Remplacer le classeur actuel par cette sauvegarde ("+plural(parsed.classes.length,"classe")+") ?")){
+   const previous=data;data=normalize(parsed);
+   if(save()){view={page:"classes",classId:null,tableId:null};render();toast("Sauvegarde restaurée.")}
+   else{data=previous;save();render()}
+  }
+ }catch(err){alert("Restauration impossible : "+err.message)}
+ e.target.value="";
+});
+
+/* ---------- Démarrage ---------- */
+navigator.storage?.persist?.().catch(()=>{});
+if("serviceWorker" in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+render();
+if(loadProblem)alert("Le classeur enregistré n’a pas pu être lu. Une copie est conservée sur cet appareil : restaure ta dernière sauvegarde.");
+})();
