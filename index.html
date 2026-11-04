@@ -170,6 +170,19 @@ body{background:#f6f6f2;color:#263342}
 .pencil-optional{background:#f5f7f9}
 .empty{background:white}
 @media(max-width:700px){.wrap{padding:20px 14px 60px}.class-tile-grid>.class-tile{min-height:250px}.top{min-height:66px}.classes-head{border-radius:14px!important}}
+
+/* Harmonisation des actions par fonction */
+.eps-primary-actions .btn.primary{background:#285c9d!important;border-color:#285c9d!important;box-shadow:0 5px 12px #285c9d25!important;color:white!important}
+.eps-primary-actions .btn.primary[data-action="observation-individual-start"]{background:#177f73!important;border-color:#177f73!important;box-shadow:0 5px 12px #177f7325!important}
+.eps-primary-actions .btn.primary[data-action="export-html"]{background:#b85c25!important;border-color:#b85c25!important;box-shadow:0 5px 12px #b85c2525!important}
+.btn.primary[data-action^="terrain-create-selected"],.btn.primary[data-action^="terrain-move"]{background:#177f73!important;border-color:#177f73!important;box-shadow:0 5px 12px #177f7325!important}
+.btn.primary[data-action^="export"],.btn.primary[data-action^="backup"]{background:#b85c25!important;border-color:#b85c25!important;box-shadow:0 5px 12px #b85c2525!important}
+.student-fullscreen{display:block;max-width:100%}
+.student-fullscreen>.observation-panel{max-width:100%;padding:28px 32px}
+.student-fullscreen>.observation-panel textarea{min-height:420px;max-width:100%;font-size:17px;line-height:1.65;background:#fff}
+.student-fullscreen>.observation-panel label{display:block;margin:14px 0;font-weight:700}
+.student-fullscreen>.observation-panel input{display:block;margin-top:8px}
+@media(max-width:700px){.student-fullscreen>.observation-panel{padding:19px}.student-fullscreen>.observation-panel textarea{min-height:320px}.eps-primary-actions{gap:9px}}
 </style></head><body><div id="app"></div><input id="import" type="file" accept=".json,application/json" hidden><input id="csv-import" type="file" accept=".csv,text/csv,text/plain" hidden><script>
 (function(){
 "use strict";
@@ -238,7 +251,7 @@ if(view.page==="observation-student"&&cls()&&tab()){
 let c=cls(),t=tab(),st=c.students.find(x=>x.id===observationStudentId),g=(t.groups||[]).find(x=>(x.studentIds||[]).includes(observationStudentId));
 if(!st){view.page="observation";return render()}
 let a=t.results[st.id]||{};
-content='<div class="observation-header"><div><small>'+esc(g?.name||"Observation individuelle")+' · '+esc(t.name)+'</small><h1>'+esc(st.name)+'</h1></div>'+btn(g?"← Retour au groupe":"← Liste des élèves","observation-student-back","small")+'</div><div class="student-fullscreen"><section class="observation-panel"><h2>Évaluation</h2><label>Note /20<input type="number" min="0" max="20" step=".25" data-observation-note="'+st.id+'" value="'+esc(a.note??"")+'"></label><label>Observation individuelle<textarea data-observation-student="'+st.id+'" placeholder="Ce que j’observe pendant l’activité…">'+esc(a.comment||"")+'</textarea></label></section><section class="observation-panel"><h2>Écriture Apple Pencil</h2><p class="muted">Écris directement avec le Pencil. Enregistrement automatique.</p><details class="pencil-optional"><summary>✎ Activer l’écriture Apple Pencil <span class="pencil-optional-hint">Option facultative · espace limité</span></summary><p class="muted">L’écriture manuscrite utilise davantage de stockage. Pour de longues observations, privilégie le clavier. Le plein écran reste disponible.</p><div class="pencil-sheet"><div class="pencil-tools pencil-tools-top"><span class="pencil-hint">✎ Apple Pencil</span><button type="button" class="pencil-finger-toggle" data-ink-fullscreen>⛶ Agrandir en plein écran</button>'+btn("Effacer","inline-ink-clear:"+st.id,"small")+'</div><canvas class="inline-ink" data-inline-ink="'+st.id+'" width="1200" height="950" aria-label="Zone de dessin Apple Pencil"></canvas></div></details></section></div>';
+content='<div class="observation-header"><div><small>'+esc(g?.name||"Observation individuelle")+' · '+esc(t.name)+'</small><h1>'+esc(st.name)+'</h1></div>'+btn(g?"← Retour au groupe":"← Liste des élèves","observation-student-back","small")+'</div><div class="student-fullscreen"><section class="observation-panel"><h2>Évaluation</h2><label>Note /20<input type="number" min="0" max="20" step=".25" data-observation-note="'+st.id+'" value="'+esc(a.note??"")+'"></label><label>Observation individuelle · clavier ou Apple Pencil (Griffonner)<textarea data-observation-student="'+st.id+'" placeholder="Ce que j’observe pendant l’activité…">'+esc(a.comment||"")+'</textarea></label></section></div>';
 }
 if(view.page==="terrain"&&cls()&&tab()){
 let c=cls(),t=tab(),groups=t.groups||[];let unique=new Set(),changed=false;groups.forEach(g=>{let before=(g.studentIds||[]).length;g.studentIds=(g.studentIds||[]).filter(sid=>{if(unique.has(sid))return false;unique.add(sid);return true});if(before!==g.studentIds.length)changed=true});if(changed)save();let assigned=unique;
