@@ -312,7 +312,28 @@ body{background:#f6f6f2;color:#263342}
 .competency-edit{display:inline-flex;align-items:center;margin:0 0 0 8px;border:0;background:transparent;color:#25638b;text-decoration:underline;text-underline-offset:3px;padding:5px;font-size:12px;font-weight:650;cursor:pointer}
 .competency-name{display:flex;flex-wrap:wrap;align-items:center;gap:3px}
 .competency-criteria p{line-height:1.45}
-.eps-ref-tag{font-weight:650;font-size:11px;color:#557c9e;background:#edf4fb;border-radius:7px;padding:3px 6px;margin-left:5px}.competency-name{gap:6px}</style></head><body><div id="app"></div><input id="import" type="file" accept=".json,application/json" hidden><input id="csv-import" type="file" accept=".csv,text/csv,text/plain" hidden><script>
+.eps-ref-tag{font-weight:650;font-size:11px;color:#557c9e;background:#edf4fb;border-radius:7px;padding:3px 6px;margin-left:5px}.competency-name{gap:6px}
+.competency-criteria{grid-column:1/-1;margin-top:2px;border:0;color:#425e78;font-size:13px}
+.competency-criteria>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:31px;padding:5px 9px;border-radius:8px;background:#edf4fa;color:#315d7e!important;font-size:12px;font-weight:750;list-style:none;cursor:pointer}
+.competency-criteria>summary::-webkit-details-marker{display:none}
+.competency-criteria>summary .criterion-chevron{font-size:17px;line-height:1;transition:transform .15s}
+.competency-criteria[open]>summary .criterion-chevron{transform:rotate(180deg)}
+.criterion-cards{display:grid;grid-template-columns:1fr;gap:6px;padding:9px 0 2px}
+.criterion-card{display:grid;grid-template-columns:116px minmax(0,1fr);gap:10px;align-items:start;padding:9px 10px;border:1px solid #e2e9f0;border-left:3px solid #94a3b8;border-radius:9px;background:#fff}
+.criterion-card-1{border-left-color:#bd6766;background:#fffafa}
+.criterion-card-2{border-left-color:#c59b42;background:#fffdf7}
+.criterion-card-3{border-left-color:#4a8ab7;background:#f9fcff}
+.criterion-card-4{border-left-color:#2d9180;background:#f7fcfa}
+.criterion-card-head{display:flex;align-items:center;gap:7px;min-width:0}
+.criterion-card-head strong{font-size:11px;line-height:1.25;font-weight:780;color:#274259}
+.criterion-number{display:grid;place-items:center;flex:0 0 auto;width:22px;height:22px;border-radius:6px;background:#eaf0f6;color:#2a4b67;font-weight:850;font-size:12px}
+.criterion-card-1 .criterion-number{background:#f9e4e3;color:#963f43}
+.criterion-card-2 .criterion-number{background:#f9edcf;color:#8a651c}
+.criterion-card-3 .criterion-number{background:#dfedf9;color:#2b6390}
+.criterion-card-4 .criterion-number{background:#dcf2e8;color:#20735d}
+.criterion-card p{margin:1px 0!important;color:#415a70;line-height:1.4;font-size:12px;overflow-wrap:anywhere}
+@media(max-width:410px){.criterion-card{grid-template-columns:1fr;gap:5px}}
+</style></head><body><div id="app"></div><input id="import" type="file" accept=".json,application/json" hidden><input id="csv-import" type="file" accept=".csv,text/csv,text/plain" hidden><script>
 (function(){
 "use strict";
 const KEY="mon-classeur-prof-v1";
@@ -477,12 +498,24 @@ function fillSuggestedDescriptors(){
 
 function observableScope(o){return o.scope==="collective"?"collective":"individual"}
 function levelTitle(o,n){return (o.descriptors&&o.descriptors[n-1])||["Degré 1 · Débutant","Degré 2 · En cours","Degré 3 · Maîtrisé","Degré 4 · Très bien maîtrisé"][n-1]}
+
+function shortCriterion(o,n){
+ const full=String(levelTitle(o,n)||"").trim();
+ let clean=full.replace(new RegExp("^\\s*(?:(?:Degr[eé]|Niveau|N)\\s*"+n+"\\s*[·.:–-]?\\s*)?(?:Non acquis|En cours|Acquis|Très bien maîtrisé|Débutant|Maîtrisé)\\s*:\\s*","i"),"");
+ const name=String(o.name||"").trim();
+ if(name&&clean.toLocaleLowerCase("fr").startsWith(name.toLocaleLowerCase("fr")))clean=clean.slice(name.length).replace(/^\s*[—–:-]\s*/,"");
+ return clean||full;
+}
+function criterionDetails(o){
+ const headings=["À construire","En progression","Autonome","Très bien maîtrisé"];
+ return '<details class="competency-criteria"><summary><span>Consulter les critères</span><span class="criterion-chevron">⌄</span></summary><div class="criterion-cards">'+[1,2,3,4].map(n=>'<div class="criterion-card criterion-card-'+n+'"><div class="criterion-card-head"><span class="criterion-number">'+n+'</span><strong>'+headings[n-1]+'</strong></div><p>'+esc(shortCriterion(o,n))+'</p></div>').join("")+'</div></details>';
+}
 function competencyPanel(t,values,scope,target){
  const items=(t.observables||[]).filter(o=>observableScope(o)===scope);
  if(!items.length)return '<section class="competency-panel"><div class="competency-title"><strong>Compétences '+(scope==="collective"?"collectives":"individuelles")+'</strong>'+competencyActions()+'</div><p class="muted">Ajoute une compétence sans quitter cette observation.</p></section>';
  return '<section class="competency-panel"><div class="competency-title"><strong>'+ (scope==="collective"?"Compétences collectives":"Compétences individuelles")+'</strong><span>Maîtrise 1–4 · toucher pour évaluer</span>'+competencyActions()+'</div>'+items.map(o=>{
  const current=values?.[o.id];
- return '<div class="competency-row"><div class="competency-name">'+esc(o.name)+'<small class="eps-ref-tag">'+esc(referenceLevelLabel(resolvedReference(o)))+'</small><button class="competency-edit" type="button" data-action="edit-observable:'+o.id+'" aria-label="Modifier les critères de '+esc(o.name)+'">Modifier</button></div><div class="competency-levels">'+[1,2,3,4].map(n=>'<button type="button" class="competency-level competency-level-'+n+(current===n?" chosen":"")+'" data-action="competency-level:'+scope+':'+target+':'+o.id+':'+n+'" title="'+esc(levelTitle(o,n))+'" aria-label="'+esc(o.name)+' : '+esc(levelTitle(o,n))+'" aria-pressed="'+(current===n)+'">'+n+'</button>').join("")+'</div><details class="competency-criteria"><summary>Voir les critères</summary>'+[1,2,3,4].map(n=>'<p><b>Degré '+n+'</b> '+esc(levelTitle(o,n))+'</p>').join("")+'</details></div>'
+ return '<div class="competency-row"><div class="competency-name">'+esc(o.name)+'<small class="eps-ref-tag">'+esc(referenceLevelLabel(resolvedReference(o)))+'</small><button class="competency-edit" type="button" data-action="edit-observable:'+o.id+'" aria-label="Modifier les critères de '+esc(o.name)+'">Modifier</button></div><div class="competency-levels">'+[1,2,3,4].map(n=>'<button type="button" class="competency-level competency-level-'+n+(current===n?" chosen":"")+'" data-action="competency-level:'+scope+':'+target+':'+o.id+':'+n+'" title="'+esc(levelTitle(o,n))+'" aria-label="'+esc(o.name)+' : '+esc(levelTitle(o,n))+'" aria-pressed="'+(current===n)+'">'+n+'</button>').join("")+'</div>'+criterionDetails(o)+'</div>'
  }).join("")+'</section>';
 }
 function updateResult(sid,fn){let t=tab();if(!t.results[sid])t.results[sid]={levels:{},note:"",comment:"",drawing:""};fn(t.results[sid]);save()}
