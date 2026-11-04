@@ -5,7 +5,7 @@
 "use strict";
 const KEY="mon-classeur-prof-v1";
 const BACKUP_REMINDER_DAYS=14;
-const APP_VERSION=6;
+const APP_VERSION=7;
 const uid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
 const initial=()=>({version:1,year:"2026–2027",classes:[]});
 const $=id=>document.getElementById(id);
@@ -143,7 +143,7 @@ storage(){
 setup(){
  const t=tab(),list=t.observables;
  return evalHead()+'<div class="page-head"><div><h2>Compétences évaluées</h2><p class="muted">Degrés de maîtrise de 1 à 4, individuels ou par groupe.</p></div>'+competencyActions()+'</div>'+
- (list.length?'<div class="comp-list">'+list.map(o=>'<div class="comp-row"><div><h3>'+esc(o.name)+'</h3><span class="tag">'+esc(referenceLevelLabel(resolvedReference(o)))+'</span> <span class="tag">'+(observableScope(o)==="collective"?"Par groupe":"Par élève")+'</span></div>'+btn("Modifier les critères","edit-observable:"+o.id,"small")+'</div>').join("")+'</div>':'<div class="empty"><p>Choisis des compétences dans le catalogue par APSA, ou crée les tiennes. Tu peux aussi observer sans compétence.</p>'+btn("Ouvrir le catalogue APSA","catalog-apsa","primary")+'</div>')+
+ (list.length?'<div class="comp-list">'+list.map(o=>'<div class="comp-row"><div><h3>'+esc(o.name)+'</h3><span class="tag">'+esc(referenceLevelLabel(resolvedReference(o)))+'</span> <span class="tag">'+(observableScope(o)==="collective"?"Par groupe":"Par élève")+'</span></div>'+'<label class="points-field">Points<input class="input" type="number" inputmode="decimal" min="0" step=".5" data-observable-points="'+esc(o.id)+'" value="'+esc(o.points??"")+'"></label>'+btn("Modifier les critères","edit-observable:"+o.id,"small")+'</div>').join("")+'</div><section class="sheet scale"><h3>Barème</h3><p class="muted small-text" id="points-total">'+esc(pointsTotal(t))+'</p><p class="small-text">Part des points obtenue selon le degré :</p><div class="rates">'+degreeRates(t).map((v,i)=>'<label class="rate d'+(i+1)+'">Degré '+(i+1)+'<span><input class="input" type="number" inputmode="numeric" min="0" max="100" data-degree-rate="'+i+'" value="'+esc(v)+'"> %</span></label>').join("")+'</div></section>':'<div class="empty"><p>Choisis des compétences dans le catalogue par APSA, ou crée les tiennes. Tu peux aussi observer sans compétence.</p>'+btn("Ouvrir le catalogue APSA","catalog-apsa","primary")+'</div>')+
  '<div class="row" style="margin-top:18px">'+btn("Composer les groupes","tab:terrain")+btn("Observer","tab:observation","primary")+'</div>';
 },
 terrain(){
@@ -172,7 +172,7 @@ observation(){
  const collective=t.observables.some(o=>observableScope(o)==="collective");
  return evalHead()+'<div class="row" style="margin-bottom:10px">'+btn("← Tous les groupes","observation-back","quiet small")+'</div><div class="bib-head" '+bibStyle(g)+'><span>'+esc(g.name)+'</span>'+btn("Modifier le groupe","terrain-rename:"+g.id,"small")+'</div>'+
  '<div class="'+(collective?"two-col":"")+'"><section class="sheet"><label class="field">Observation collective<textarea data-observation-group="'+esc(g.id)+'" placeholder="Coopération, sécurité, organisation…">'+esc(g.comment||"")+'</textarea></label></section>'+(collective?competencyPanel(t,g.levels||{},"collective",g.id):"")+'</div>'+
- '<div class="student-cards">'+members.map(st=>{const a=t.results[st.id]||{};return '<section class="student-card"><div class="student-card-head"><strong>'+esc(st.name)+'</strong>'+btn("Fiche complète","observation-student:"+st.id,"small")+'</div><label class="field">Note /20'+noteInput(st.id,a)+'</label><label class="field">Observation<textarea data-observation-student="'+esc(st.id)+'" placeholder="Ce que j’observe…">'+esc(a.comment||"")+'</textarea></label>'+competencyPanel(t,a.levels||{},"individual",st.id,true)+'</section>'}).join("")+'</div>';
+ '<div class="student-cards">'+members.map(st=>{const a=t.results[st.id]||{};return '<section class="student-card"><div class="student-card-head"><strong>'+esc(st.name)+'</strong>'+btn("Fiche complète","observation-student:"+st.id,"small")+'</div><label class="field">Note /20'+noteInput(st.id,a)+'</label><label class="field">Observation<textarea data-observation-student="'+esc(st.id)+'" placeholder="Ce que j’observe…">'+esc(a.comment||"")+'</textarea></label>'+competencyPanel(t,a.levels||{},"individual",st.id,true)+scoreLine(t,st.id)+'</section>'}).join("")+'</div>';
 },
 "observation-individual"(){
  const c=cls(),t=tab(),students=[...c.students].sort(byName),done=students.filter(s=>hasObservation(t,s.id)||t.results[s.id]?.status).length;
@@ -187,24 +187,43 @@ observation(){
  const panel=competencyPanel(t,a.levels||{},"individual",st.id);
  return evalHead()+'<div class="row" style="margin-bottom:10px">'+btn(g?"← "+esc(g.name):"← Liste des élèves","observation-student-back","quiet small")+'</div>'+
  '<div class="sheet-nav">'+(prev?btn("‹ <span>"+esc(prev.name)+"</span>","go-student:"+prev.id):'<span></span>')+'<div><h2>'+esc(st.name)+'</h2><span class="muted small-text">'+(i+1)+' sur '+order.length+'</span></div>'+(next?btn("<span>"+esc(next.name)+"</span> ›","go-student:"+next.id,"primary"):'<span></span>')+'</div>'+
- '<div class="two-col"><section class="sheet"><div class="seg status-seg" role="group" aria-label="Présence">'+status+'</div><label class="field">Note /20'+noteInput(st.id,a)+'</label><label class="field">Observation<textarea class="obs-text" data-observation-student="'+esc(st.id)+'" placeholder="Ce que j’observe pendant l’activité…">'+esc(a.comment||"")+'</textarea></label>'+btn(a.drawing?"Modifier la note manuscrite":"Écrire à la main","draw:"+st.id)+(a.drawing?'<img class="drawing-preview" alt="Note manuscrite de '+esc(st.name)+'" src="'+esc(safeImage(a.drawing))+'">':"")+'</section>'+panel+'</div>';
+ '<div class="two-col"><section class="sheet"><div class="seg status-seg" role="group" aria-label="Présence">'+status+'</div><label class="field">Note /20'+noteInput(st.id,a)+'</label><label class="field">Observation<textarea class="obs-text" data-observation-student="'+esc(st.id)+'" placeholder="Ce que j’observe pendant l’activité…">'+esc(a.comment||"")+'</textarea></label>'+btn(a.drawing?"Modifier la note manuscrite":"Écrire à la main","draw:"+st.id)+(a.drawing?'<img class="drawing-preview" alt="Note manuscrite de '+esc(st.name)+'" src="'+esc(safeImage(a.drawing))+'">':"")+'</section><div>'+panel+scoreLine(t,st.id)+'</div></div>';
 },
 table(){
  const c=cls(),t=tab(),students=[...c.students].sort(byName),ind=t.observables.filter(o=>observableScope(o)==="individual");
  const notes=students.map(s=>parseNote(t.results[s.id]?.note)).filter(n=>n!==null),absent=students.filter(s=>t.results[s.id]?.status).length;
+ const pts=scored(t).length>0,calc=students.map(s=>computedScore(t,s.id)?.note).filter(n=>n!=null);
  const mean=notes.length?(notes.reduce((x,y)=>x+y,0)/notes.length).toFixed(2).replace(".",","):"–";
- return evalHead()+'<div class="page-head"><h2>Bilan de l’évaluation</h2><div class="row">'+btn("Exporter les notes (CSV)","export-csv")+btn("Archiver en HTML","export-html")+'</div></div><div class="stats"><div><strong>'+notes.length+'/'+students.length+'</strong>élèves notés</div><div><strong>'+mean+'</strong>moyenne de classe</div><div><strong>'+absent+'</strong>absents ou dispensés</div></div>'+
- (students.length?'<div class="tablewrap"><table><thead><tr><th>Élève</th>'+ind.map(o=>'<th>'+esc(o.name)+'</th>').join("")+'<th>Moyenne /4</th><th>Note /20</th><th>Observation</th></tr></thead><tbody>'+students.map(s=>{
+ return evalHead()+'<div class="page-head"><h2>Bilan de l’évaluation</h2><div class="row">'+(pts?btn("Reporter les notes calculées","apply-scores","primary"):"")+btn("Exporter les notes (CSV)","export-csv")+btn("Archiver en HTML","export-html")+'</div></div><div class="stats"><div><strong>'+notes.length+'/'+students.length+'</strong>élèves notés</div><div><strong>'+mean+'</strong>moyenne de classe</div><div><strong>'+absent+'</strong>absents ou dispensés</div>'+(pts?'<div><strong>'+calc.length+'/'+students.length+'</strong>notes calculées</div>':"")+'</div>'+
+ (students.length?'<div class="tablewrap"><table><thead><tr><th>Élève</th>'+ind.map(o=>'<th>'+esc(o.name)+'</th>').join("")+'<th>Moyenne /4</th>'+(pts?'<th>Points</th><th>Calculée /20</th>':"")+'<th>Note /20</th><th>Observation</th></tr></thead><tbody>'+students.map(s=>{
   const a=t.results[s.id]||{},m=degreeMean(ind,a);
-  return '<tr><td>'+esc(s.name)+(STATUS[a.status]?' <span class="state '+a.status+'">'+STATUS[a.status]+'</span>':"")+'</td>'+ind.map(o=>'<td><div class="mini-degrees">'+[1,2,3,4].map(n=>'<button type="button" class="degree d'+n+'" aria-pressed="'+(a.levels?.[o.id]===n)+'" aria-label="'+esc(s.name)+', '+esc(o.name)+', degré '+n+'" data-action="level:'+esc(s.id)+':'+esc(o.id)+':'+n+'">'+n+'</button>').join("")+'</div></td>').join("")+'<td><b>'+(m||"–")+'</b></td><td>'+noteInput(s.id,a,"input")+'</td><td><input class="input" data-observation-student="'+esc(s.id)+'" value="'+esc(a.comment||"")+'" aria-label="Observation de '+esc(s.name)+'"></td></tr>'}).join("")+'</tbody></table></div>':noStudents());
+  return '<tr><td>'+esc(s.name)+(STATUS[a.status]?' <span class="state '+a.status+'">'+STATUS[a.status]+'</span>':"")+'</td>'+ind.map(o=>'<td><div class="mini-degrees">'+[1,2,3,4].map(n=>'<button type="button" class="degree d'+n+'" aria-pressed="'+(a.levels?.[o.id]===n)+'" aria-label="'+esc(s.name)+', '+esc(o.name)+', degré '+n+'" data-action="level:'+esc(s.id)+':'+esc(o.id)+':'+n+'">'+n+'</button>').join("")+'</div></td>').join("")+'<td><b>'+(m||"–")+'</b></td>'+(pts?scoreCells(t,s.id):"")+'<td>'+noteInput(s.id,a,"input")+'</td><td><input class="input" data-observation-student="'+esc(s.id)+'" value="'+esc(a.comment||"")+'" aria-label="Observation de '+esc(s.name)+'"></td></tr>'}).join("")+'</tbody></table></div>':noStudents());
 }
 };
+function scoreCells(t,sid){const s=computedScore(t,sid);return s.missing?'<td class="muted small-text" colspan="2">'+plural(s.missing,"compétence")+' à évaluer</td>':'<td>'+fr(s.earned)+' / '+fr(s.max)+'</td><td><b>'+fr(s.note)+'</b></td>'}
 const segBtn=(id,label,n)=>'<button type="button" data-action="select-trimester:'+id+'" aria-pressed="'+(activeTrimester===id)+'">'+label+'<b>'+n+'</b></button>';
 const noStudents=()=>'<div class="empty"><p>Ajoute d’abord les élèves de cette classe.</p>'+btn("Élèves","students","primary")+'</div>';
 const noteInput=(sid,a,cls="")=>'<input class="note-input '+cls+'" type="number" inputmode="decimal" min="0" max="20" step=".25" data-observation-note="'+esc(sid)+'" value="'+esc(a.note??"")+'" aria-label="Note sur 20">';
 const safeImage=v=>/^data:image\/(png|jpeg|webp);base64,/.test(v||"")?v:"";
 function parseNote(v){if(v===""||v==null)return null;const n=Number(String(v).replace(",","."));return Number.isFinite(n)?n:null}
 function degreeMean(items,a){const vals=items.map(o=>Number(a.levels?.[o.id]||0)).filter(Boolean);return vals.length?(vals.reduce((x,y)=>x+y,0)/vals.length).toFixed(2).replace(".",","):""}
+/* Barème : chaque compétence vaut des points ; le degré obtenu donne un pourcentage de ces points.
+   La note reste vide tant qu'une compétence notée n'est pas évaluée, pour ne pas fausser le résultat. */
+const DEFAULT_RATES=[25,50,75,100];
+const degreeRates=t=>Array.isArray(t.degreeRates)&&t.degreeRates.length===4?t.degreeRates:DEFAULT_RATES;
+const fr=n=>String(Math.round(n*100)/100).replace(".",",");
+const scored=t=>t.observables.filter(o=>Number(o.points)>0);
+function computedScore(t,sid){
+ const items=scored(t);if(!items.length)return null;
+ const r=t.results[sid]||{},g=t.groups.find(x=>x.studentIds.includes(sid)),rates=degreeRates(t);
+ let earned=0,max=0,missing=0;
+ items.forEach(o=>{const p=Number(o.points),level=observableScope(o)==="collective"?g?.levels?.[o.id]:r.levels?.[o.id];max+=p;if(level)earned+=p*Number(rates[level-1]||0)/100;else missing++});
+ return {earned,max,missing,note:missing?null:Math.round(earned/max*20*4)/4};
+}
+function scoreText(t,sid){const s=computedScore(t,sid);return !s?"":s.missing?plural(s.missing,"compétence")+" à évaluer":fr(s.earned)+" / "+fr(s.max)+" points, soit "+fr(s.note)+" / 20"}
+const scoreLine=(t,sid)=>scored(t).length?'<p class="score-line" data-score="'+esc(sid)+'">'+esc(scoreText(t,sid))+'</p>':"";
+function refreshScores(t){document.querySelectorAll("[data-score]").forEach(el=>{el.textContent=scoreText(t,el.dataset.score)})}
+function pointsTotal(t){const max=scored(t).reduce((n,o)=>n+Number(o.points),0);return !max?"Indique des points pour calculer la note.":max===20?"Total : 20 points.":"Total : "+fr(max)+" points, ramenés sur 20 dans la note."}
 function evalRow(t){
  const c=cls(),seen=Object.keys(t.results).filter(id=>hasObservation(t,id)).length;
  return '<article class="eval-row"><div><h3>'+esc(t.name)+'</h3><p>'+plural(t.observables.length,"compétence")+', '+plural(t.groups.length,"groupe")+', '+seen+'/'+c.students.length+' élèves observés</p></div>'+btn("Ouvrir","open-table:"+t.id,"primary")+menu("Options de "+t.name,btn("Renommer ou changer de trimestre","edit-table:"+t.id,"small")+btn("Réutiliser dans une autre classe","reuse-table:"+t.id,"small")+btn("Dupliquer sans les notes","duplicate-table:"+t.id,"small")+btn("Archiver en HTML","export-table:"+t.id,"small")+btn("Supprimer l’évaluation","delete-table:"+t.id,"small danger"))+'</article>';
@@ -356,8 +375,8 @@ function exportBackup(){data.lastBackup=new Date().toISOString();save();exportFi
 function csvCell(v){let s=String(v??"");if(/^[=+\-@]/.test(s))s="'"+s;return /[;"\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
 function exportCsv(c,t){
  const ind=t.observables.filter(o=>observableScope(o)==="individual");
- const rows=[["Élève","Statut",...ind.map(o=>o.name),"Moyenne /4","Note /20","Observation"]];
- [...c.students].sort(byName).forEach(s=>{const a=t.results[s.id]||{};rows.push([s.name,STATUS[a.status]||"",...ind.map(o=>a.levels?.[o.id]||""),degreeMean(ind,a),String(a.note??"").replace(".",","),a.comment||""])});
+ const pts=scored(t).length>0,rows=[["Élève","Statut",...ind.map(o=>o.name),"Moyenne /4",...(pts?["Points","Calculée /20"]:[]),"Note /20","Observation"]];
+ [...c.students].sort(byName).forEach(s=>{const a=t.results[s.id]||{};rows.push([s.name,STATUS[a.status]||"",...ind.map(o=>a.levels?.[o.id]||""),degreeMean(ind,a),...(pts?(s0=>s0.missing?["",""]:[fr(s0.earned)+"/"+fr(s0.max),fr(s0.note)])(computedScore(t,s.id)):[]),String(a.note??"").replace(".",","),a.comment||""])});
  exportFile("notes-"+safeName(c.name)+"-"+safeName(t.name)+"-"+today()+".csv","﻿"+rows.map(r=>r.map(csvCell).join(";")).join("\r\n"),"text/csv;charset=utf-8");
 }
 function archiveHtml(tableId){
@@ -376,6 +395,7 @@ function archiveHtml(tableId){
   const r=results[st.id]||{},note=r.note!==""&&r.note!=null?String(r.note):"",rated=t.observables.filter(o=>observableScope(o)==="individual"&&r.levels?.[o.id]);
   parts.push('<details class="student"><summary><span>'+e(st.name)+'</span>'+(STATUS[r.status]?'<span class="tag">'+STATUS[r.status]+'</span>':"")+(note?'<span class="tag">'+e(note)+'/20</span>':"")+'</summary><div class="body">');
   if(rated.length)parts.push('<div class="label">Compétences</div>'+rated.map(o=>degree(o,r.levels[o.id])).join(""));
+  if(scored(t).length&&scoreText(t,st.id))parts.push('<div class="label">Barème</div><p>'+e(scoreText(t,st.id))+'</p>');
   if(r.comment)parts.push('<div class="label">Observation</div><pre>'+e(r.comment)+'</pre>');
   if(safeImage(r.drawing))parts.push('<div class="label">Note manuscrite</div><img alt="Note manuscrite" src="'+r.drawing+'">');
   if(!r.comment&&!safeImage(r.drawing)&&!note&&!rated.length)parts.push('<p class="muted">Aucune observation enregistrée.</p>');
@@ -482,6 +502,8 @@ document.addEventListener("input",e=>{
  if(d.observationGroup){const g=tab()?.groups.find(x=>x.id===d.observationGroup);if(g){g.comment=e.target.value;saveSoon()}}
  else if(d.observationStudent)updateResult(d.observationStudent,r=>{r.comment=e.target.value},true);
  else if(d.observationNote)updateResult(d.observationNote,r=>{r.note=e.target.value},true);
+ else if(d.observablePoints){const t=tab(),o=t?.observables.find(x=>x.id===d.observablePoints);if(o){o.points=e.target.value;saveSoon();const el=$("points-total");if(el)el.textContent=pointsTotal(t)}}
+ else if(d.degreeRate!==undefined){const t=tab();t.degreeRates=[...degreeRates(t)];t.degreeRates[Number(d.degreeRate)]=Number(e.target.value)||0;saveSoon()}
 });
 document.addEventListener("change",e=>{
  const d=e.target.dataset;
@@ -541,7 +563,7 @@ const actions={
   if(!others.length){toast("Crée d’abord une autre classe.");return}
   modal("Réutiliser dans une autre classe",'<p class="muted">Copie le nom et les compétences de « '+esc(t.name)+' ». Les notes et les groupes restent ici.</p><label class="field">Classe<select id="fclass">'+others.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join("")+'</select></label>',()=>{
    const target=data.classes.find(x=>x.id===input("fclass"));if(!target)return;
-   target.tables.push({id:uid(),name:t.name,trimester:t.trimester,folderId:null,observables:JSON.parse(JSON.stringify(t.observables)),results:{},groups:[]});
+   target.tables.push({id:uid(),name:t.name,trimester:t.trimester,folderId:null,observables:JSON.parse(JSON.stringify(t.observables)),degreeRates:t.degreeRates,results:{},groups:[]});
    save();close();render();toast("Évaluation copiée dans "+target.name+".");
   },{saveLabel:"Copier"});
  },
@@ -567,8 +589,17 @@ const actions={
   else updateResult(target,r=>{r.levels=r.levels||{};value=r.levels[oid]=r.levels[oid]===num?null:num});
   /* Mise à jour ciblée : le clavier et le texte en cours restent en place. */
   el.parentElement.querySelectorAll(".degree").forEach((b,i)=>b.setAttribute("aria-pressed",String(value===i+1)));
+  refreshScores(t);
  },
  level(sid,oid,n){updateResult(sid,r=>{r.levels=r.levels||{};r.levels[oid]=r.levels[oid]===Number(n)?null:Number(n)});render()},
+ "apply-scores"(){
+  const c=cls(),t=tab(),list=c.students.map(s=>({s,note:computedScore(t,s.id)?.note})).filter(x=>x.note!=null);
+  if(!list.length){toast("Aucune note à reporter : évalue d’abord toutes les compétences notées.");return}
+  const changed=list.filter(x=>{const n=t.results[x.s.id]?.note;return n!==""&&n!=null&&parseNote(n)!==x.note}).length;
+  if(changed&&!confirm(plural(changed,"note")+" déjà saisie(s) seront remplacée(s). Continuer ?"))return;
+  list.forEach(x=>updateResult(x.s.id,r=>{r.note=String(x.note)}));
+  render();toast(plural(list.length,"note")+" "+(list.length>1?"reportées":"reportée")+".");
+ },
  "set-status"(sid,status){updateResult(sid,r=>{if(status)r.status=status;else delete r.status});render()},
  "terrain-pick"(id){if(terrainSelection.has(id))terrainSelection.delete(id);else terrainSelection.add(id);render()},
  "terrain-clear"(){terrainSelection.clear();render()},
