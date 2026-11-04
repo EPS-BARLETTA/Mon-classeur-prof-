@@ -312,7 +312,7 @@ body{background:#f6f6f2;color:#263342}
 .competency-edit{display:inline-flex;align-items:center;margin:0 0 0 8px;border:0;background:transparent;color:#25638b;text-decoration:underline;text-underline-offset:3px;padding:5px;font-size:12px;font-weight:650;cursor:pointer}
 .competency-name{display:flex;flex-wrap:wrap;align-items:center;gap:3px}
 .competency-criteria p{line-height:1.45}
-</style></head><body><div id="app"></div><input id="import" type="file" accept=".json,application/json" hidden><input id="csv-import" type="file" accept=".csv,text/csv,text/plain" hidden><script>
+.eps-ref-tag{font-weight:650;font-size:11px;color:#557c9e;background:#edf4fb;border-radius:7px;padding:3px 6px;margin-left:5px}.competency-name{gap:6px}</style></head><body><div id="app"></div><input id="import" type="file" accept=".json,application/json" hidden><input id="csv-import" type="file" accept=".csv,text/csv,text/plain" hidden><script>
 (function(){
 "use strict";
 const KEY="mon-classeur-prof-v1";
@@ -422,14 +422,25 @@ const APSA_CATALOG={"Demi-fond":["Réguler son allure de course","Construire et 
 function apsaKey(x){return String(x||"").toLowerCase().normalize("NFD").replace(/[^a-z0-9 ]/g," ").replace(/ +/g," ").trim()}
 function apsaDefault(t){let name=apsaKey(t?.name);let keys=Object.keys(APSA_CATALOG);let ix=keys.findIndex(k=>name.includes(apsaKey(k))||apsaKey(k).includes(name)&&name.length>3);return ix<0?0:ix}
 function apsaOptions(k){return '<div class="apsa-options">'+(APSA_CATALOG[k]||[]).map((name,i)=>'<label class="apsa-option"><input type="checkbox" class="apsa-check" value="'+i+'"><span>'+esc(name)+'</span></label>').join("")+'</div>'}
+
+/* Distinction entre niveau du referentiel EPS et degre de maitrise evalue. */
+function isCollegeClass(){return /^(6|5|4|3)(?:e|eme|ème|\\s|[-_]|[a-z])/i.test(String(cls()?.name||"").trim().toLowerCase())}
+function referenceLevels(){return isCollegeClass()?["N1","N2"]:["N3","N4"]}
+function referenceLevelLabel(level){return level+" · "+(["N1","N2"].includes(level)?"Collège":"Lycée")}
+function referenceSelect(selected,id){
+ const levels=referenceLevels(),choice=levels.includes(selected)?selected:levels[0];
+ return '<label class="field">Niveau de compétence (ancien référentiel EPS)<select id="'+id+'">'+levels.map(level=>'<option value="'+level+'"'+(choice===level?' selected':'')+'>'+referenceLevelLabel(level)+'</option>').join("")+'</select></label>';
+}
+function resolvedReference(o){const levels=referenceLevels();return levels.includes(o?.refLevel)?o.refLevel:levels[0]}
+
 function openApsaCatalog(){
  let t=tab();if(!t)return;
  let keys=Object.keys(APSA_CATALOG),ix=apsaDefault(t);
- modal("Catalogue de compétences par APSA",'<p class="muted">Sélectionne plusieurs compétences à évaluer. Tu pourras ensuite les modifier individuellement.</p><label class="field">APSA<select id="apsa-select">'+keys.map((k,i)=>'<option value="'+i+'"'+(i===ix?' selected':'')+'>'+esc(k)+'</option>').join("")+'</select></label><label class="field">Type de compétence<select id="apsa-scope"><option value="individual">Individuelle (par élève)</option><option value="collective">Collective (par groupe)</option></select></label><div id="apsa-list">'+apsaOptions(keys[ix])+'</div>',()=>{
+ modal("Catalogue de compétences par APSA",'<p class="muted">Sélectionne plusieurs compétences à évaluer. Tu pourras ensuite les modifier individuellement.</p><label class="field">APSA<select id="apsa-select">'+keys.map((k,i)=>'<option value="'+i+'"'+(i===ix?' selected':'')+'>'+esc(k)+'</option>').join("")+'</select></label>'+referenceSelect(null,"apsa-ref-level")+'<label class="field">Type de compétence<select id="apsa-scope"><option value="individual">Individuelle (par élève)</option><option value="collective">Collective (par groupe)</option></select></label><div id="apsa-list">'+apsaOptions(keys[ix])+'</div>',()=>{
   let key=keys[Number($("apsa-select")?.value)],names=APSA_CATALOG[key]||[],picked=[...document.querySelectorAll(".apsa-check:checked")];
   if(!picked.length){alert("Sélectionne au moins une compétence.");return}
-  t.observables=t.observables||[];let added=0,scope=input("apsa-scope")==="collective"?"collective":"individual";
-  picked.forEach(check=>{let name=names[Number(check.value)];if(!name||t.observables.some(o=>apsaKey(o.name)===apsaKey(name)&&observableScope(o)===scope))return;t.observables.push({id:uid(),name,scope,descriptors:suggestedDescriptors(name,key),apsa:key});added++});
+  t.observables=t.observables||[];let added=0,scope=input("apsa-scope")==="collective"?"collective":"individual",refLevel=input("apsa-ref-level");
+  picked.forEach(check=>{let name=names[Number(check.value)];if(!name||t.observables.some(o=>apsaKey(o.name)===apsaKey(name)&&observableScope(o)===scope))return;t.observables.push({id:uid(),name,scope,descriptors:suggestedDescriptors(name,key),apsa:key,refLevel});added++});
   if(!added){alert("Les compétences choisies sont déjà dans cette évaluation.");return}
   save();close();render();
  });
@@ -443,16 +454,16 @@ function suggestedDescriptors(name,apsa){
  const area=String(apsa||"").toLowerCase();
  const guidance=/escalade|orientation|natation/.test(area)?" dans le respect des consignes de sécurité":/volley|football|basket|handball|ultimate|pickleball/.test(area)?" en situation de jeu":/danse|gymnastique/.test(area)?" dans l'enchaînement":/demi-fond|sprint|relais/.test(area)?" dans l'effort":" dans l'activité";
  return [
-  "N1 · Non acquis : "+subject+" — action rarement réalisée ou inadaptée"+guidance+".",
-  "N2 · En cours : "+subject+" — réussite ponctuelle avec aide ou repères extérieurs"+guidance+".",
-  "N3 · Acquis : "+subject+" — réalisation régulière et autonome, adaptée aux situations habituelles"+guidance+".",
-  "N4 · Très bien maîtrisé : "+subject+" — réalisation efficace, ajustée à la situation et réinvestie avec constance"+guidance+"."
+  "Degré 1 · Non acquis : "+subject+" — action rarement réalisée ou inadaptée"+guidance+".",
+  "Degré 2 · En cours : "+subject+" — réussite ponctuelle avec aide ou repères extérieurs"+guidance+".",
+  "Degré 3 · Acquis : "+subject+" — réalisation régulière et autonome, adaptée aux situations habituelles"+guidance+".",
+  "Degré 4 · Très bien maîtrisé : "+subject+" — réalisation efficace, ajustée à la situation et réinvestie avec constance"+guidance+"."
  ];
 }
 function descriptorFields(o){
  let drafts=suggestedDescriptors(o?.name||"",o?.apsa||tab()?.name||"");
  let existing=o?.descriptors||[];
- return [1,2,3,4].map(n=>field("Critère de réussite · Niveau "+n,"fdesc"+n,existing[n-1]||drafts[n-1])).join("");
+ return [1,2,3,4].map(n=>field("Critère · Degré de maîtrise "+n,"fdesc"+n,existing[n-1]||drafts[n-1])).join("");
 }
 function fillSuggestedDescriptors(){
  const name=input("fname");
@@ -465,13 +476,13 @@ function fillSuggestedDescriptors(){
 }
 
 function observableScope(o){return o.scope==="collective"?"collective":"individual"}
-function levelTitle(o,n){return (o.descriptors&&o.descriptors[n-1])||["Niveau 1 · Débutant","Niveau 2 · En cours","Niveau 3 · Maîtrisé","Niveau 4 · Très bien maîtrisé"][n-1]}
+function levelTitle(o,n){return (o.descriptors&&o.descriptors[n-1])||["Degré 1 · Débutant","Degré 2 · En cours","Degré 3 · Maîtrisé","Degré 4 · Très bien maîtrisé"][n-1]}
 function competencyPanel(t,values,scope,target){
  const items=(t.observables||[]).filter(o=>observableScope(o)===scope);
  if(!items.length)return '<section class="competency-panel"><div class="competency-title"><strong>Compétences '+(scope==="collective"?"collectives":"individuelles")+'</strong>'+competencyActions()+'</div><p class="muted">Ajoute une compétence sans quitter cette observation.</p></section>';
- return '<section class="competency-panel"><div class="competency-title"><strong>'+ (scope==="collective"?"Compétences collectives":"Compétences individuelles")+'</strong><span>1 à 4 · toucher pour évaluer</span>'+competencyActions()+'</div>'+items.map(o=>{
+ return '<section class="competency-panel"><div class="competency-title"><strong>'+ (scope==="collective"?"Compétences collectives":"Compétences individuelles")+'</strong><span>Maîtrise 1–4 · toucher pour évaluer</span>'+competencyActions()+'</div>'+items.map(o=>{
  const current=values?.[o.id];
- return '<div class="competency-row"><div class="competency-name">'+esc(o.name)+'<button class="competency-edit" type="button" data-action="edit-observable:'+o.id+'" aria-label="Modifier les critères de '+esc(o.name)+'">Modifier</button></div><div class="competency-levels">'+[1,2,3,4].map(n=>'<button type="button" class="competency-level competency-level-'+n+(current===n?" chosen":"")+'" data-action="competency-level:'+scope+':'+target+':'+o.id+':'+n+'" title="'+esc(levelTitle(o,n))+'" aria-label="'+esc(o.name)+' : '+esc(levelTitle(o,n))+'" aria-pressed="'+(current===n)+'">'+n+'</button>').join("")+'</div><details class="competency-criteria"><summary>Voir les critères</summary>'+[1,2,3,4].map(n=>'<p><b>N'+n+'</b> '+esc(levelTitle(o,n))+'</p>').join("")+'</details></div>'
+ return '<div class="competency-row"><div class="competency-name">'+esc(o.name)+'<small class="eps-ref-tag">'+esc(referenceLevelLabel(resolvedReference(o)))+'</small><button class="competency-edit" type="button" data-action="edit-observable:'+o.id+'" aria-label="Modifier les critères de '+esc(o.name)+'">Modifier</button></div><div class="competency-levels">'+[1,2,3,4].map(n=>'<button type="button" class="competency-level competency-level-'+n+(current===n?" chosen":"")+'" data-action="competency-level:'+scope+':'+target+':'+o.id+':'+n+'" title="'+esc(levelTitle(o,n))+'" aria-label="'+esc(o.name)+' : '+esc(levelTitle(o,n))+'" aria-pressed="'+(current===n)+'">'+n+'</button>').join("")+'</div><details class="competency-criteria"><summary>Voir les critères</summary>'+[1,2,3,4].map(n=>'<p><b>Degré '+n+'</b> '+esc(levelTitle(o,n))+'</p>').join("")+'</details></div>'
  }).join("")+'</section>';
 }
 function updateResult(sid,fn){let t=tab();if(!t.results[sid])t.results[sid]={levels:{},note:"",comment:"",drawing:""};fn(t.results[sid]);save()}
@@ -620,12 +631,12 @@ if(act==="add-observable"||act==="edit-observable"){
  const nameLabel=field("Compétence / observable","fname",o?.name||"");
  const scopeLabel='<label class="field">Type de compétence<select id="fscope"><option value="individual" '+(observableScope(o||{})==="individual"?"selected":"")+'>Individuelle (par élève)</option><option value="collective" '+(observableScope(o||{})==="collective"?"selected":"")+'>Collective (par groupe)</option></select></label>';
  const prefilled=o?descriptorFields(o):[1,2,3,4].map(n=>field("Critère de réussite · Niveau "+n,"fdesc"+n)).join("");
- modal(o?"Modifier les critères":"Créer une compétence",(o?"":'<p class="muted">Écris une compétence puis utilise « Proposer les niveaux » pour obtenir quatre critères éditables.</p>')+nameLabel+scopeLabel+'<div class="descriptor-tools"><strong>Critères de réussite (échelle 1–4)</strong>'+btn("Proposer les niveaux","prefill-descriptors","small")+'</div><p class="descriptor-hint">Propositions pédagogiques modifiables. Les niveaux 1 à 4 ne correspondent pas directement aux niveaux réglementaires historiques collège / lycée.</p>'+prefilled+(o?'<div class="toolbar">'+btn("Supprimer cet observable","delete-observable:"+o.id,"danger")+'</div>':""),()=>{
+ modal(o?"Modifier les critères":"Créer une compétence",(o?"":'<p class="muted">Écris une compétence puis utilise « Proposer les niveaux » pour obtenir quatre critères éditables.</p>')+nameLabel+referenceSelect(o?.refLevel,"freflevel")+scopeLabel+'<div class="descriptor-tools"><strong>Critères de réussite : 4 degrés de maîtrise</strong>'+btn("Proposer les niveaux","prefill-descriptors","small")+'</div><p class="descriptor-hint">Propositions pédagogiques modifiables. N1 et N2 correspondent au collège ; N3 et N4 au lycée. Les degrés 1 à 4 servent uniquement à évaluer la maîtrise.</p>'+prefilled+(o?'<div class="toolbar">'+btn("Supprimer cet observable","delete-observable:"+o.id,"danger")+'</div>':""),()=>{
  let name=input("fname");if(!name){alert("Indique le nom de la compétence.");return}
- let scope=input("fscope"),descriptors=[1,2,3,4].map(n=>input("fdesc"+n));
+ let scope=input("fscope"),refLevel=input("freflevel"),descriptors=[1,2,3,4].map(n=>input("fdesc"+n));
  if(!descriptors.some(Boolean))descriptors=suggestedDescriptors(name,o?.apsa||t.name);
- if(o){o.name=name;o.scope=scope;o.descriptors=descriptors}
- else t.observables.push({id:uid(),name,scope,descriptors});
+ if(o){o.name=name;o.scope=scope;o.descriptors=descriptors;o.refLevel=refLevel}
+ else t.observables.push({id:uid(),name,scope,descriptors,refLevel});
  save();close();render();
  })
 }
