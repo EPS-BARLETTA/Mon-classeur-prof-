@@ -207,6 +207,21 @@ body{background:#f6f6f2;color:#263342}
 .observation-grid .btn:not(.primary):hover{background:#e6f1ff}
 .observation-grid input:focus,.observation-grid textarea:focus{outline:2px solid #88b5e9;outline-offset:1px}
 @media(max-width:700px){.observation-color-bar{padding:12px;gap:12px}.observation-color-bar .observation-swatch{width:30px;height:30px;min-width:30px}.observation-color-bar .custom-color{margin-left:0}.observation-panel{padding:17px!important}.observation-header{padding:19px!important}}
+
+/* Terrain : actions hiérarchisées et déplacement tactile */
+.terrain-zone .terrain-actions{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.terrain-group-zone .terrain-actions .btn[data-action^="terrain-move"]{background:#e9f5f0!important;color:#176d58!important;border:1px solid #b7dacd!important;box-shadow:none!important}
+.terrain-group-zone .terrain-actions .btn[data-action^="terrain-observe"]{background:#eaf0fb!important;color:#285c9d!important;border:1px solid #c5d7ee!important;font-weight:750}
+.terrain-zone[data-drop-zone="pool"] .terrain-actions .btn{background:#fff4e9;color:#a45425;border-color:#ead4bf}
+.terrain-selection-zone .terrain-actions .btn.primary{background:#bd642b!important;border-color:#bd642b!important;box-shadow:0 5px 12px #bd642b20!important}
+.terrain-student[data-drag-student]{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.terrain-student[data-drag-student]:active{cursor:grabbing}
+.terrain-drag-source{opacity:.35;transform:scale(.97)}
+.terrain-drag-ghost{position:fixed;z-index:100000;transform:translate(-50%,-125%);pointer-events:none;padding:12px 18px;border-radius:12px;background:#1b2c40;color:white;font-weight:800;white-space:nowrap;box-shadow:0 12px 28px #13263a55;border:2px solid #fff}
+.terrain-drop-active{transition:background .12s,border-color .12s;outline:2px dashed #8fb1d3;outline-offset:2px}
+.terrain-drop-hover{background:#e8f6ef!important;outline:3px solid #178473!important;outline-offset:1px}
+.terrain-group-zone .heading h2{font-size:19px}
+.terrain-group-zone .terrain-actions .btn{border-radius:10px!important}
 </style></head><body><div id="app"></div><input id="import" type="file" accept=".json,application/json" hidden><input id="csv-import" type="file" accept=".csv,text/csv,text/plain" hidden><script>
 (function(){
 "use strict";
@@ -279,10 +294,10 @@ content='<div class="observation-header"><div><small>'+esc(g?.name||"Observation
 }
 if(view.page==="terrain"&&cls()&&tab()){
 let c=cls(),t=tab(),groups=t.groups||[];let unique=new Set(),changed=false;groups.forEach(g=>{let before=(g.studentIds||[]).length;g.studentIds=(g.studentIds||[]).filter(sid=>{if(unique.has(sid))return false;unique.add(sid);return true});if(before!==g.studentIds.length)changed=true});if(changed)save();let assigned=unique;
-let card=st=>'<span class="terrain-student-wrap"><button type="button" class="terrain-student '+sexClass(st.sex)+(terrainSelection.has(st.id)?' picked':'')+'" data-action="terrain-pick:'+st.id+'">'+esc(st.name)+'</button><button type="button" class="terrain-student-expand" data-action="terrain-student-open:'+st.id+'" title="Ouvrir la fiche en plein écran" aria-label="Agrandir la fiche de '+esc(st.name)+'">↗</button></span>';
-content='<div class="breadcrumb">'+esc(c.name)+' / '+esc(t.name)+'</div><div class="heading terrain-heading"><div><h1>Composer mes groupes</h1><p class="muted">Sélectionne tes élèves : le bouton de création apparaît directement dans « Ma sélection ».</p></div></div><div class="eps-primary-actions">'+btn("Observer par groupes","observation-start","primary")+btn("Observation individuelle","observation-individual-start","primary")+btn("Sauvegarder l’évaluation (HTML)","export-html","primary")+'</div>';
-content+='<div class="terrain-sticky"><strong>'+terrainSelection.size+' élève(s) sélectionné(s)</strong><span class="muted">Les élèves sélectionnés sont prêts à être regroupés.</span>'+(terrainSelection.size?btn("Annuler la sélection","terrain-clear","small"):"")+'</div>';content+='<div class="terrain-board"><section class="terrain-zone"><h2>Élèves disponibles · '+c.students.filter(st=>!assigned.has(st.id)&&!terrainSelection.has(st.id)).length+'</h2><div class="terrain-people">'+c.students.filter(st=>!assigned.has(st.id)&&!terrainSelection.has(st.id)).map(card).join("")+'</div><div class="terrain-actions">'+(terrainSelection.size?btn("Remettre ici","terrain-move:pool","small"):"")+'</div></section>';
-content+='<section class="terrain-zone terrain-selection-zone"><h2>Ma sélection · '+terrainSelection.size+'</h2><div class="terrain-people">'+c.students.filter(st=>terrainSelection.has(st.id)).map(card).join("")+'</div><p class="muted">Sélectionne les élèves à regrouper, puis valide ici.</p><div class="terrain-actions">'+(terrainSelection.size?btn("Créer un groupe avec ces "+terrainSelection.size+" élèves","terrain-create-selected","primary"):"")+'</div></section>';content+=groups.map(g=>'<section class="terrain-zone" style="border-top:5px solid '+(validGroupColor(g.color)?g.color:"#b5c9e8")+'"><div class="heading"><h2><span class="group-dot" style="background:'+(validGroupColor(g.color)?g.color:"#94a3b8")+'"></span>'+esc(g.name)+' · '+(g.studentIds||[]).length+'</h2>'+btn("Modifier","terrain-rename:"+g.id,"small")+'</div><div class="terrain-people">'+(g.studentIds||[]).map(id=>c.students.find(st=>st.id===id)).filter(Boolean).map(card).join("")+'</div><div class="terrain-actions">'+btn("Y placer la sélection","terrain-move:"+g.id,"primary small")+btn("Observer","terrain-observe:"+g.id,"small")+'</div>'+(g.comment?'<p class="muted">'+esc(g.comment)+'</p>':"")+'</section>').join("")+'</div>';
+let card=st=>'<span class="terrain-student-wrap"><button type="button" title="Toucher pour sélectionner · appui long pour déplacer" class="terrain-student '+sexClass(st.sex)+(terrainSelection.has(st.id)?' picked':'')+'" data-drag-student="'+st.id+'" data-action="terrain-pick:'+st.id+'">'+esc(st.name)+'</button><button type="button" class="terrain-student-expand" data-action="terrain-student-open:'+st.id+'" title="Ouvrir la fiche en plein écran" aria-label="Agrandir la fiche de '+esc(st.name)+'">↗</button></span>';
+content='<div class="breadcrumb">'+esc(c.name)+' / '+esc(t.name)+'</div><div class="heading terrain-heading"><div><h1>Composer mes groupes</h1><p class="muted">Touche pour sélectionner plusieurs élèves ou maintiens un élève appuyé pour le glisser vers un autre groupe.</p></div></div><div class="eps-primary-actions">'+btn("Observer par groupes","observation-start","primary")+btn("Observation individuelle","observation-individual-start","primary")+btn("Sauvegarder l’évaluation (HTML)","export-html","primary")+'</div>';
+content+='<div class="terrain-sticky"><strong>'+terrainSelection.size+' élève(s) sélectionné(s)</strong><span class="muted">Déplace la sélection vers un groupe, ou glisse un élève par appui long.</span>'+(terrainSelection.size?btn("Annuler la sélection","terrain-clear","small"):"")+'</div>';content+='<div class="terrain-board"><section class="terrain-zone" data-drop-zone="pool"><h2>Élèves disponibles · '+c.students.filter(st=>!assigned.has(st.id)&&!terrainSelection.has(st.id)).length+'</h2><div class="terrain-people">'+c.students.filter(st=>!assigned.has(st.id)&&!terrainSelection.has(st.id)).map(card).join("")+'</div><div class="terrain-actions">'+(terrainSelection.size?btn("Sortir "+terrainSelection.size+" élève(s) des groupes","terrain-move:pool","small"):"")+'</div></section>';
+content+='<section class="terrain-zone terrain-selection-zone" data-drop-zone="selection"><h2>Ma sélection · '+terrainSelection.size+'</h2><div class="terrain-people">'+c.students.filter(st=>terrainSelection.has(st.id)).map(card).join("")+'</div><p class="muted">Sélectionne les élèves à regrouper, puis valide ici.</p><div class="terrain-actions">'+(terrainSelection.size?btn("Créer un groupe avec ces "+terrainSelection.size+" élèves","terrain-create-selected","primary"):"")+'</div></section>';content+=groups.map(g=>'<section class="terrain-zone terrain-group-zone" data-drop-zone="'+g.id+'" style="border-top:5px solid '+(validGroupColor(g.color)?g.color:"#b5c9e8")+'"><div class="heading"><h2><span class="group-dot" style="background:'+(validGroupColor(g.color)?g.color:"#94a3b8")+'"></span>'+esc(g.name)+' · '+(g.studentIds||[]).length+'</h2>'+btn("Modifier","terrain-rename:"+g.id,"small")+'</div><div class="terrain-people">'+(g.studentIds||[]).map(id=>c.students.find(st=>st.id===id)).filter(Boolean).map(card).join("")+'</div><div class="terrain-actions">'+(terrainSelection.size?btn("Ajouter "+terrainSelection.size+" élève(s)","terrain-move:"+g.id,"small"):"")+btn("Observer","terrain-observe:"+g.id,"small")+'</div>'+(g.comment?'<p class="muted">'+esc(g.comment)+'</p>':"")+'</section>').join("")+'</div>';
 }
 if(view.page==="table"&&cls()&&tab()){
 let c=cls(),t=tab();content='<div class="breadcrumb">'+btn(esc(c.name),"open-class:"+c.id,"small")+' / '+(t.folderId?btn(esc(c.folders.find(f=>f.id===t.folderId)?.name||"Dossier"),"open-folder:"+t.folderId,"small")+' / ':"")+esc(t.name)+'</div><div class="heading"><div><h1>'+esc(t.name)+'</h1><div class="muted">'+c.students.length+' élèves · '+t.observables.length+' observables</div></div><div class="toolbar">'+btn("Vue Terrain · équipes / cordées","open-terrain","primary")+btn("+ Observable","add-observable")+btn("Options du tableau","edit-table:"+t.id)+btn("Élèves","students")+'</div></div>';
@@ -334,6 +349,60 @@ const toggle=frame?.querySelector("[data-finger-toggle]");const full=frame?.quer
 });
 }
 document.addEventListener("change",e=>{if(e.target.id==="custom-group-color"){window._customColorPicked=true;return}if(e.target.dataset.groupCustom){let g=(tab()?.groups||[]).find(x=>x.id===e.target.dataset.groupCustom);if(g&&validGroupColor(e.target.value)){g.color=e.target.value;save();render()}return}if(e.target.dataset.observationGroup){let g=(tab()?.groups||[]).find(x=>x.id===e.target.dataset.observationGroup);if(g){g.comment=e.target.value;save()}return}if(e.target.dataset.observationStudent){updateResult(e.target.dataset.observationStudent,r=>r.comment=e.target.value);return}if(e.target.dataset.observationNote){updateResult(e.target.dataset.observationNote,r=>r.note=e.target.value);return}if(e.target.dataset.groupComment){let g=(tab().groups||[]).find(x=>x.id===e.target.dataset.groupComment);if(g){g.comment=e.target.value;save()}return}let sid=e.target.dataset.note||e.target.dataset.comment;if(!sid||view.page!=="table")return;updateResult(sid,r=>{if(e.target.dataset.note)r.note=e.target.value;else r.comment=e.target.value})});
+
+// Appui long sur iPad : glisser un élève entre les groupes et la réserve.
+let terrainDrag=null,terrainDragTimer=null,terrainDragSuppressUntil=0;
+function terrainDropStudent(sid,destination){
+ const t=tab(),c=cls();if(view.page!=="terrain"||!t||!c||!c.students.some(st=>st.id===sid))return;
+ t.groups=t.groups||[];
+ const target=destination==="pool"||destination==="selection"?null:t.groups.find(g=>g.id===destination);
+ if(!target&&destination!=="pool"&&destination!=="selection")return;
+ if(destination==="selection"){terrainSelection.add(sid);render();return}
+ t.groups.forEach(g=>g.studentIds=(g.studentIds||[]).filter(x=>x!==sid));
+ terrainSelection.delete(sid);
+ if(target){target.studentIds=target.studentIds||[];target.studentIds.push(sid)}
+ save();render();
+}
+function clearTerrainDrag(){
+ clearTimeout(terrainDragTimer);terrainDragTimer=null;
+ document.querySelectorAll(".terrain-drop-active").forEach(x=>x.classList.remove("terrain-drop-active"));
+ document.querySelectorAll(".terrain-drag-source").forEach(x=>x.classList.remove("terrain-drag-source"));
+ document.querySelector(".terrain-drag-ghost")?.remove();
+ terrainDrag=null;
+}
+document.addEventListener("pointerdown",e=>{
+ const el=e.target.closest("[data-drag-student]");
+ if(!el||view.page!=="terrain"||e.button!==0)return;
+ clearTerrainDrag();
+ terrainDrag={id:el.dataset.dragStudent,el,pointerId:e.pointerId,x:e.clientX,y:e.clientY,active:false};
+ terrainDragTimer=setTimeout(()=>{
+  const d=terrainDrag;if(!d||d.pointerId!==e.pointerId)return;
+  d.active=true;terrainDragSuppressUntil=Date.now()+850;
+  d.el.classList.add("terrain-drag-source");
+  const ghost=document.createElement("div");ghost.className="terrain-drag-ghost";ghost.textContent=d.el.textContent.trim();document.body.appendChild(ghost);d.ghost=ghost;
+  ghost.style.left=d.x+"px";ghost.style.top=d.y+"px";
+  document.querySelectorAll("[data-drop-zone]").forEach(z=>z.classList.add("terrain-drop-active"));
+  if(navigator.vibrate)navigator.vibrate(20);
+ },420);
+},{passive:true});
+document.addEventListener("pointermove",e=>{
+ const d=terrainDrag;if(!d||e.pointerId!==d.pointerId)return;
+ d.x=e.clientX;d.y=e.clientY;
+ if(!d.active){if(Math.hypot(d.x-Number(d.el.getBoundingClientRect().left+d.el.offsetWidth/2),d.y-Number(d.el.getBoundingClientRect().top+d.el.offsetHeight/2))>35){clearTimeout(terrainDragTimer);terrainDragTimer=null}return}
+ if(e.cancelable)e.preventDefault();
+ if(d.ghost){d.ghost.style.left=d.x+"px";d.ghost.style.top=d.y+"px"}
+ document.querySelectorAll(".terrain-drop-hover").forEach(z=>z.classList.remove("terrain-drop-hover"));
+ const z=document.elementFromPoint(d.x,d.y)?.closest("[data-drop-zone]");if(z)z.classList.add("terrain-drop-hover");
+},{passive:false});
+document.addEventListener("pointerup",e=>{
+ const d=terrainDrag;if(!d||e.pointerId!==d.pointerId)return;
+ const active=d.active,sid=d.id,z=active?document.elementFromPoint(e.clientX,e.clientY)?.closest("[data-drop-zone]"):null;
+ if(active){terrainDragSuppressUntil=Date.now()+850;e.preventDefault()}
+ clearTerrainDrag();
+ if(active&&z)terrainDropStudent(sid,z.dataset.dropZone);
+},{capture:true});
+document.addEventListener("pointercancel",()=>clearTerrainDrag());
+document.addEventListener("click",e=>{if(Date.now()<terrainDragSuppressUntil&&e.target.closest("[data-drag-student]")){e.preventDefault();e.stopImmediatePropagation()}},true);
 document.addEventListener("click",e=>{
 let el=e.target.closest("[data-action]");if(!el)return;let [act,...args]=el.dataset.action.split(":");let id=args[0],c=cls();
 if(act==="home"||act==="classes"){view={page:act,classId:null,folderId:null,tableId:null};render()}
