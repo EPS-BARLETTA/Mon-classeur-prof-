@@ -1,6 +1,6 @@
 /* Fonctionnement hors ligne : les fichiers sont servis depuis ce cache versionné.
    À chaque modification de l'application, augmenter CACHE pour que les appareils se mettent à jour. */
-const CACHE = "classeur-v5";
+const CACHE = "classeur-v6";
 const FILES = [
   "./", "index.html", "manifest.webmanifest",
   "assets/app.css", "assets/app.js", "assets/icon.svg", "assets/icon-192.png", "assets/icon-512.png",
@@ -25,7 +25,8 @@ self.addEventListener("activate", e => {
    ou si la connexion du gymnase ne répond pas en 2,5 secondes. */
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
-  const fresh = fetch(e.request).then(r => {
+  /* no-cache : on ignore les 10 minutes de mémoire navigateur imposées par GitHub Pages. */
+  const fresh = fetch(e.request.url, { cache: "no-cache" }).then(r => {
     if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
     return r;
   });

@@ -5,6 +5,7 @@
 "use strict";
 const KEY="mon-classeur-prof-v1";
 const BACKUP_REMINDER_DAYS=14;
+const APP_VERSION=6;
 const uid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
 const initial=()=>({version:1,year:"2026–2027",classes:[]});
 const $=id=>document.getElementById(id);
@@ -245,7 +246,7 @@ function render(){
  view.page=page;
  const open=[...document.querySelectorAll("details[data-keep][open]")].map(d=>d.dataset.keep);
  const pageKey=page+view.classId+view.tableId+observationStudentId+observationGroupId,y=scrollY;
- $("app").innerHTML='<div class="app"><header class="topbar"><button type="button" class="brand" data-action="home"><img src="assets/icon.svg" alt=""><span>Mon Classeur Prof</span></button><div class="topbar-right"><span class="status" id="status"></span><details class="menu"><summary class="btn small">Options</summary><div class="menu-list">'+btn("Accueil","home","small")+btn("Faire une sauvegarde","export-json","small")+btn("Restaurer une sauvegarde","import-json","small")+btn("Stockage","storage","small")+btn("Installer sur l’appareil","install-info","small")+btn("Confidentialité","privacy-info","small")+'</div></details></div></header><main class="wrap accent-'+accentFor(page)+'">'+pages[page]()+'</main></div>';
+ $("app").innerHTML='<div class="app"><header class="topbar"><button type="button" class="brand" data-action="home"><img src="assets/icon.svg" alt=""><span>Mon Classeur Prof</span></button><div class="topbar-right"><span class="status" id="status"></span><details class="menu"><summary class="btn small">Options</summary><div class="menu-list">'+btn("Accueil","home","small")+btn("Faire une sauvegarde","export-json","small")+btn("Restaurer une sauvegarde","import-json","small")+btn("Stockage","storage","small")+btn("Installer sur l’appareil","install-info","small")+btn("Confidentialité","privacy-info","small")+btn("Mettre à jour (version "+APP_VERSION+")","force-update","small")+'</div></details></div></header><main class="wrap accent-'+accentFor(page)+'">'+pages[page]()+'</main></div>';
  showStatus();
  document.querySelectorAll("details[data-keep]").forEach(d=>{if(open.includes(d.dataset.keep))d.open=true});
  if(pageKey!==lastPageKey){scrollTo(0,0);lastPageKey=pageKey}else scrollTo(0,y);
@@ -589,6 +590,15 @@ const actions={
  "clear-canvas"(){const ink=$("ink");if(ink){const ctx=ink.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,ink.width,ink.height);window._markInk?.()}},
  "privacy-info"(){modal("Confidentialité",'<p>Tes classes, notes et observations restent dans le navigateur de cet appareil. Rien n’est envoyé sur Internet, et le site ne mesure pas ton activité.</p><p>Les sauvegardes et archives contiennent des données d’élèves. Garde-les dans un espace privé, jamais sur un dépôt GitHub public, et verrouille ton appareil par un code.</p>')},
  "install-info"(){modal("Installer sur l’appareil",'<p>Une fois installé, le classeur s’ouvre comme une application et fonctionne sans réseau.</p><p><b>Sur iPad</b>, l’application installée ne voit pas les données de Safari. Si tu as déjà des classes dans Safari :</p><ol><li>Dans Safari, ouvre Options puis « Faire une sauvegarde ».</li><li>Touche le bouton Partager, puis « Sur l’écran d’accueil ».</li><li>Ouvre l’application installée, puis « Restaurer une sauvegarde ».</li><li>Vérifie tes classes avant d’effacer quoi que ce soit dans Safari.</li></ol>')},
+ async "force-update"(){
+  /* Ne touche qu'aux fichiers de l'application : les classes restent dans le stockage local. */
+  flushSave();toast("Mise à jour en cours…");
+  try{
+   for(const r of await navigator.serviceWorker?.getRegistrations?.()||[])await r.unregister();
+   for(const k of await caches.keys())await caches.delete(k);
+  }catch{}
+  location.replace(location.pathname+"?maj="+Date.now());
+ },
  "export-json"(){exportBackup()},
  "export-html"(){archiveHtml(tab()?.id)},
  "export-table"(id){archiveHtml(id)},
