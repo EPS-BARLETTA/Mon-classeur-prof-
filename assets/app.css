@@ -83,17 +83,25 @@ button:disabled{opacity:.5;cursor:default}
   background:var(--yellow-tint);border:1px solid #e5c95c;border-left:6px solid var(--yellow);border-radius:var(--r)}
 .notice p{flex:1 1 320px}
 
-/* Page de garde : le terrain tracé au sol, ligne jaune sur marine */
-.cover{position:relative;overflow:hidden;display:flex;flex-direction:column;min-height:calc(100vh - 150px);min-height:calc(100dvh - 150px);background:var(--ink);color:#fff;border-radius:var(--r);border-bottom:6px solid var(--yellow)}
-.cover-court{position:absolute;inset:0;width:100%;height:100%;color:var(--yellow);opacity:.13}
-.cover-content{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:48px 24px;text-align:center}
-.cover-kicker{font-size:20px;font-weight:500;color:var(--yellow)}
-.cover h1{margin:10px 0 16px;font-size:clamp(46px,9vw,92px);line-height:1}
-.cover-lead{max-width:34em;margin-bottom:28px;font-size:20px;color:#e3eaf1}
-.btn.cover-btn{min-height:60px;padding:14px 32px;font-size:20px;background:var(--yellow);border-color:var(--yellow);color:var(--ink)}
-.btn.cover-btn:hover:not(:disabled){background:#ffd633}
-.cover-foot{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;padding:10px 20px;font-size:15px;color:#d5dfe9}
-.cover-foot button{min-height:44px;background:none;border:0;color:#fff;text-decoration:underline;text-underline-offset:3px}
+/* Page de garde : reprise à l'identique de la version d'origine */
+.hero{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;align-items:center;gap:25px;min-height:min(69vh,590px);margin:clamp(26px,6vh,75px) 0;padding:54px 46px 22px;text-align:center;color:#fff;border-radius:18px;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  background:repeating-linear-gradient(90deg,transparent 0,transparent 47px,#ffffff0b 48px,#ffffff0b 49px),linear-gradient(120deg,#1b2c40,#203b57);box-shadow:0 14px 27px #1b2c4024}
+.hero:before{content:"";position:absolute;width:420px;height:420px;border:1px solid #ffffff20;border-radius:50%;right:-150px;top:-200px;pointer-events:none}
+.hero>*{position:relative}
+.hero-content{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;gap:20px}
+.hero .eyebrow{font-size:12px;letter-spacing:3.5px;color:#b8d3f8;font-weight:750}
+.hero h1{margin:0;font-size:clamp(54px,7vw,90px);line-height:1.02;font-weight:900;letter-spacing:-3px}
+.hero-dot{color:#dc5b36}
+.hero p{margin:0 auto;font-size:18px;max-width:590px;line-height:1.65;color:#d6e4f7}
+.hero .btn.primary{min-height:42px;padding:15px 30px;font-size:18px;font-family:inherit;border-radius:999px;background:#c94d2c;border-color:#c94d2c;box-shadow:0 4px 11px #b8442425}
+.hero .btn.primary:hover:not(:disabled){background:#ae3f23}
+.hero-features{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+.hero-features span{border:1px solid #ffffff2b;background:#ffffff0b;color:#dbe9fc;border-radius:30px;padding:9px 15px;font-size:13px;font-weight:600}
+.hero-bottom{display:flex;align-items:center;justify-content:space-between;gap:15px;width:100%;border-top:1px solid #ffffff1c;padding-top:17px;color:#b6c9e0;font-size:12px}
+.privacy-link{background:transparent;border:0;color:#c7d8ef;text-decoration:underline;text-underline-offset:3px;cursor:pointer;font-size:12px}
+@media(min-height:850px){.hero{margin:7vh 0}}
+@media(max-width:650px){.hero{min-height:65vh;padding:35px 22px 18px}.hero h1{font-size:clamp(45px,12vw,65px)}.hero p{font-size:15px}.hero-bottom{flex-direction:column;align-items:center}.hero-features{gap:6px}.hero-features span{font-size:11px;padding:7px 10px}}
 
 /* Classes */
 .class-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
@@ -273,7 +281,6 @@ canvas{display:block;width:100%;aspect-ratio:2/1;background:#fff;border:1.5px so
   .wrap{padding-top:14px}
   .select-bar{top:58px}
   .class-name{font-size:32px}
-  .cover-lead{font-size:18px}.btn.cover-btn{padding:12px 20px;font-size:18px}.cover-foot{justify-content:center;text-align:center}
   .student-cards,.obs-list{grid-template-columns:minmax(0,1fr)}
   .sheet-nav .btn span{display:none}
 }
