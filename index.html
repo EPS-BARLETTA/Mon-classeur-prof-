@@ -19,6 +19,9 @@ const $=id=>document.getElementById(id);
 const sexClass=s=>s==="M"?"male":s==="F"?"female":"unknown";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data));$("status").textContent="Enregistré sur cet iPad"}catch(e){$("status").textContent="Stockage local saturé · sauvegarde requise";if(!window.__quotaWarned){window.__quotaWarned=true;alert("Le stockage local est saturé. Exporte immédiatement une sauvegarde JSON depuis Options avant toute autre manipulation. Les nouvelles annotations risquent de ne pas être enregistrées.")}}};
+const storageBytes=()=>{try{return new Blob([JSON.stringify(data)]).size}catch{return 0}};
+const storageLabel=n=>n>=1048576?(n/1048576).toFixed(2)+" Mo":(n/1024).toFixed(0)+" Ko";
+const storageWarning=()=>{const n=storageBytes();return n>=3*1048576?"Élevé : archive tes évaluations terminées.":n>=1.5*1048576?"À surveiller : pense à archiver régulièrement.":"Utilisation modérée (estimation)."};
 const cls=()=>data.classes.find(c=>c.id===view.classId);
 const folder=()=>cls()?.folders.find(f=>f.id===view.folderId);
 const tab=()=>cls()?.tables.find(t=>t.id===view.tableId);
@@ -26,6 +29,11 @@ const btn=(label,act,kind="")=>'<button class="btn '+kind+'" data-action="'+act+
 const root=$("app");
 function render(){
 let content="";
+if(view.page==="storage"){
+const n=storageBytes(),drawings=data.classes.flatMap(c=>c.tables.flatMap(t=>Object.values(t.results||{}))).filter(r=>r.drawing).length;
+content='<div class="breadcrumb">'+btn("← Mes classes","classes","small")+'</div><div class="heading"><h1>Stockage et sauvegardes</h1></div><div class="panel"><h2>'+storageLabel(n)+' de données</h2><p>'+esc(storageWarning())+'</p><p class="muted">'+drawings+' observation(s) manuscrite(s). Taille estimée des données de ce classeur, pas de tout le cache Safari. La limite réelle dépend de Safari et de l’espace disponible sur l’iPad.</p><div class="toolbar">'+btn("Sauvegarde JSON complète","export-json","primary")+'</div></div><h2>Évaluations à archiver</h2>';
+content+='<div class="cards">'+data.classes.flatMap(c=>c.tables.map(t=>({c,t}))).map(({c,t})=>{let count=Object.values(t.results||{}).filter(r=>r.comment||r.drawing||(r.note!==""&&r.note!=null)).length;return '<div class="card"><h3>'+esc(t.name)+'</h3><p class="muted">'+esc(c.name)+' · '+count+' élève(s) avec observations</p><div class="actions">'+btn("Ouvrir","open-table-storage:"+c.id+":"+t.id,"small")+btn("Archiver HTML","export-storage:"+c.id+":"+t.id,"primary small")+btn("Vider les observations","clear-results:"+c.id+":"+t.id,"danger small")+'</div></div>'}).join("")+'</div>';
+}
 if(view.page==="home")content='<section class="hero hero-refined"><div class="hero-content"><div class="eyebrow">LE CARNET DE TERRAIN EPS</div><h1>Mon Classeur<br>Prof<span class="hero-dot">.</span></h1><p>Vos classes, vos groupes, vos observations.<br>Un espace pensé pour enseigner, pas pour gérer des tableaux.</p>'+btn("Entrer dans mon classeur","classes","primary")+'<div class="hero-features"><span>◉ Classes et groupes</span><span>✎ Apple Pencil</span><span>▣ Évaluations</span></div></div><div class="hero-bottom"><span>⌁ Données conservées sur cet iPad</span><button type="button" data-action="privacy-info" class="privacy-link">Confidentialité et sauvegardes</button></div></section>';
 if(view.page==="classes"){
 const active=data.classes.filter(c=>!c.archived),archived=data.classes.filter(c=>c.archived),count=active.reduce((n,c)=>n+c.students.length,0);
@@ -36,7 +44,7 @@ content+=active.length?'<div class="class-tile-grid">'+active.map(classCard).joi
 if(archived.length)content+='<div class="classes-section-title classes-archive-title"><h2>Archives</h2><span>'+archived.length+'</span></div><div class="class-tile-grid">'+archived.map(classCard).join("")+'</div>';
 }
 if(view.page==="class"&&cls()){
-let c=cls();content='<div class="breadcrumb">'+btn("Mes classes","classes","small")+' / '+esc(c.name)+'</div><section class="class-hero"><div><div class="class-kicker">ESPACE DE CLASSE</div><h1>'+esc(c.name)+'</h1><p>'+esc(c.description||"Organisation et suivi des apprentissages")+'</p></div><div class="class-metrics"><div><strong>'+c.students.length+'</strong><span>Élèves</span></div><div><strong>'+c.tables.length+'</strong><span>Activités</span></div><div><strong>'+c.folders.length+'</strong><span>Dossiers</span></div></div></section><div class="class-controls">'+btn("+ Nouvelle activité","quick-activity","primary")+btn("Élèves","students")+btn("+ Dossier","add-folder")+btn("Personnaliser","edit-class:"+c.id)+'</div>';
+let c=cls();content='<div class="breadcrumb">'+btn("Mes classes","classes","small")+' / '+esc(c.name)+'</div><section class="class-hero"><div><div class="class-kicker">ESPACE DE CLASSE</div><h1>'+esc(c.name)+'</h1><p>'+esc(c.description||"Organisation et suivi des apprentissages")+'</p></div><div class="class-metrics"><div><strong>'+c.students.length+'</strong><span>Élèves</span></div><div><strong>'+c.tables.length+'</strong><span>Activités</span></div><div><strong>'+c.folders.length+'</strong><span>Dossiers</span></div></div></section><div class="class-controls">'+btn("+ Nouvelle activité","quick-activity","primary")+btn("Élèves","students")+btn("+ Dossier","add-folder")+btn("Personnaliser","edit-class:"+c.id)+btn("Stockage","storage")+'</div>';
 if(!c.students.length)content+='<div class="panel"><h2>Ajouter les élèves</h2><p class="muted">Importe un CSV ou colle ta liste pour commencer.</p><div class="toolbar">'+btn("Importer un CSV","import-csv","primary")+btn("Coller une liste","paste-students")+'</div></div>';
 content+='<div class="class-section"><h2>Mes activités</h2><span class="muted">'+c.tables.length+' activité(s)</span></div><div class="cards class-cards">'+c.folders.map(f=>'<article class="card class-tile"><span class="class-tile-icon">▣</span><span class="class-kicker">DOSSIER</span><h3>'+esc(f.name)+'</h3><div class="muted">'+c.tables.filter(t=>t.folderId===f.id).length+' activités</div><div class="class-tile-main">'+btn("Ouvrir","open-folder:"+f.id,"primary")+'</div><details class="class-tile-menu"><summary>Gérer</summary><div class="actions">'+btn("Renommer","rename-folder:"+f.id,"small")+btn("Supprimer","delete-folder:"+f.id,"danger small")+'</div></details></article>').join("")+c.tables.filter(t=>!t.folderId).map(tableCard).join("")+'</div>';
 if(!c.folders.length&&!c.tables.length)content+='<div class="empty">Crée ta première activité pour commencer les évaluations.</div>';
@@ -176,6 +184,10 @@ if(act==="privacy-info"){alert("Les données de votre classeur sont enregistrée
 if(act==="export-json")exportFile("mon-classeur-prof-sauvegarde.json",JSON.stringify(data,null,2),"application/json");
 if(act==="export-html")archiveHtml(tab()?.id);
 if(act==="export-table")archiveHtml(id);
+if(act==="storage"){view.page="storage";render()}
+if(act==="open-table-storage"){view.classId=id;view.tableId=args[1];view.page="terrain";render()}
+if(act==="export-storage"){view.classId=id;archiveHtml(args[1])}
+if(act==="clear-results"){let cc=data.classes.find(x=>x.id===id),tt=cc?.tables.find(x=>x.id===args[1]);if(!tt)return;if(!confirm("As-tu bien enregistré et ouvert le fichier HTML de cette évaluation dans Fichiers ? Cette action supprimera les notes et observations de l’application."))return;if(!confirm("Dernière confirmation : effacer les observations de « "+tt.name+" » ? Les groupes et les élèves seront conservés."))return;tt.results={};save();render()}
 if(act==="import-json")$("import").click();
 if(act==="import-csv")$("csv-import").click();
 });
