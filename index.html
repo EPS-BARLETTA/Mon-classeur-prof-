@@ -18,7 +18,7 @@ let drawing=null;let terrainSelection=new Set();let observationGroupId=null;let 
 const $=id=>document.getElementById(id);
 const sexClass=s=>s==="M"?"male":s==="F"?"female":"unknown";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data));$("status").textContent="Enregistré sur cet iPad"}catch(e){alert("Stockage saturé : exporte une sauvegarde JSON.")}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data));$("status").textContent="Enregistré sur cet iPad"}catch(e){$("status").textContent="Stockage local saturé · sauvegarde requise";if(!window.__quotaWarned){window.__quotaWarned=true;alert("Le stockage local est saturé. Exporte immédiatement une sauvegarde JSON depuis Options avant toute autre manipulation. Les nouvelles annotations risquent de ne pas être enregistrées.")}}};
 const cls=()=>data.classes.find(c=>c.id===view.classId);
 const folder=()=>cls()?.folders.find(f=>f.id===view.folderId);
 const tab=()=>cls()?.tables.find(t=>t.id===view.tableId);
@@ -92,7 +92,7 @@ ctx.fillStyle="#fff";ctx.fillRect(0,0,ink.width,ink.height);
 ctx.strokeStyle="#193b68";ctx.lineWidth=3.5;ctx.lineCap="round";ctx.lineJoin="round";
 if(saved){const img=new Image();img.onload=()=>{if(ink.isConnected)ctx.drawImage(img,0,0,ink.width,ink.height)};img.src=saved}
 const pos=e=>{const r=ink.getBoundingClientRect();return{x:(e.clientX-r.left)*ink.width/r.width,y:(e.clientY-r.top)*ink.height/r.height}};
-const persist=()=>{if(!dirty)return;dirty=false;updateResult(sid,r=>r.drawing=ink.toDataURL("image/png"))};
+const persist=()=>{if(!dirty)return;dirty=false;const compact=document.createElement("canvas");compact.width=900;compact.height=713;const c=compact.getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,compact.width,compact.height);c.drawImage(ink,0,0,compact.width,compact.height);updateResult(sid,r=>r.drawing=compact.toDataURL("image/jpeg",0.72))};
 const isAllowed=e=>true;
 frame?.addEventListener("contextmenu",e=>e.preventDefault());
 ink.addEventListener("selectstart",e=>e.preventDefault());
