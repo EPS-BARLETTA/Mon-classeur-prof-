@@ -183,7 +183,31 @@ body{background:#f6f6f2;color:#263342}
 .student-fullscreen>.observation-panel label{display:block;margin:14px 0;font-weight:700}
 .student-fullscreen>.observation-panel input{display:block;margin-top:8px}
 @media(max-width:700px){.student-fullscreen>.observation-panel{padding:19px}.student-fullscreen>.observation-panel textarea{min-height:320px}.eps-primary-actions{gap:9px}}
-.class-tile-secondary .btn.danger{color:#b83b3b!important;font-weight:750!important}.class-tile-grid>.class-tile .class-tile-secondary .btn.danger{color:#ffe1da!important}.class-tile-secondary{flex-wrap:wrap}.class-tile-secondary .btn.danger:hover{background:#fff1ed!important;color:#b83b3b!important}</style></head><body><div id="app"></div><input id="import" type="file" accept=".json,application/json" hidden><input id="csv-import" type="file" accept=".csv,text/csv,text/plain" hidden><script>
+.class-tile-secondary .btn.danger{color:#b83b3b!important;font-weight:750!important}.class-tile-grid>.class-tile .class-tile-secondary .btn.danger{color:#ffe1da!important}.class-tile-secondary{flex-wrap:wrap}.class-tile-secondary .btn.danger:hover{background:#fff1ed!important;color:#b83b3b!important}
+/* Cohérence visuelle des observations : barre compacte, cartes lisibles et actions distinctes */
+.observation-color-bar{display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px;padding:12px 18px;margin-bottom:18px;background:#fff;border:1px solid #dfe5e8;border-radius:14px;box-shadow:0 4px 13px #1526380c}
+.observation-color-label{font-size:13px;font-weight:800;color:#344c64;white-space:nowrap}
+.observation-color-bar .observation-colors{display:flex;gap:9px;align-items:center;flex-wrap:wrap;padding:0;margin:0}
+.observation-color-bar .observation-swatch{width:34px;height:34px;min-width:34px;border:2px solid #fff;box-shadow:0 0 0 1px #cad4e0;font-size:15px}
+.observation-color-bar .observation-swatch.active{outline:2px solid #1b2c40;outline-offset:2px}
+.observation-color-bar .custom-color{display:flex;align-items:center;gap:8px;margin:0 0 0 auto;font-size:12px;font-weight:750;color:#48627c;white-space:nowrap}
+.observation-color-bar .custom-color input{width:39px;height:34px;padding:3px;border:1px solid #d9e3ee;border-radius:8px;background:white}
+.observation-header{padding:23px 27px!important;margin-bottom:17px!important;box-shadow:0 12px 24px #17294318}
+.observation-header h1{font-size:clamp(28px,3vw,38px)!important}
+.observation-header .btn.primary{background:#c4532c!important;border-color:#c4532c!important}
+.observation-panel{border-radius:14px!important;padding:22px!important}
+.observation-grid{gap:16px!important}
+.observation-grid>.observation-panel{border-top:4px solid #285c9d}
+.observation-grid>.observation-panel:nth-child(3n+2){border-top-color:#178473}
+.observation-grid>.observation-panel:nth-child(3n){border-top-color:#c15c29}
+.observation-grid .student-detail-button{padding:0 0 13px;border-bottom:1px solid #e8edf1;margin-bottom:13px}
+.observation-grid .student-detail-button>span:last-child{color:#285c9d;font-weight:800}
+.observation-grid textarea{background:#fafbfd;border-color:#dce5ee}
+.observation-grid .btn:not(.primary){border-color:#cadced;color:#245b94;background:#f4f8fc}
+.observation-grid .btn:not(.primary):hover{background:#e6f1ff}
+.observation-grid input:focus,.observation-grid textarea:focus{outline:2px solid #88b5e9;outline-offset:1px}
+@media(max-width:700px){.observation-color-bar{padding:12px;gap:12px}.observation-color-bar .observation-swatch{width:30px;height:30px;min-width:30px}.observation-color-bar .custom-color{margin-left:0}.observation-panel{padding:17px!important}.observation-header{padding:19px!important}}
+</style></head><body><div id="app"></div><input id="import" type="file" accept=".json,application/json" hidden><input id="csv-import" type="file" accept=".csv,text/csv,text/plain" hidden><script>
 (function(){
 "use strict";
 const KEY="mon-classeur-prof-v1";
@@ -242,7 +266,7 @@ content+='<div class="observation-grid">'+groups.map(group=>{let color=validGrou
 }else if(g){
 let color=validGroupColor(g.color)?g.color:"#64748b";
 content='<div class="observation-header"><div><small>OBSERVATION · '+esc(t.name)+'</small><h1><span class="group-dot" style="background:'+color+'"></span>'+esc(g.name)+'</h1></div>'+btn("← Tous les groupes","observation-back","small")+btn("Sauvegarder (HTML)","export-html","primary")+'</div>';
-content+='<section class="observation-panel"><h2>Couleur du groupe</h2><div class="observation-colors">'+groupColors.map(col=>'<button type="button" class="observation-swatch '+(g.color===col?"active":"")+'" style="background:'+col+'" data-action="observation-color:'+g.id+':'+col+'" aria-label="Choisir cette couleur" title="Choisir cette couleur">'+(g.color===col?"✓":"")+'</button>').join("")+'</div><label class="custom-color">Autre couleur <input type="color" data-group-custom="'+g.id+'" value="'+(validGroupColor(g.color)?g.color:groupColors[0])+'"></label></section><section class="observation-panel"><h2>Observation collective</h2><textarea data-observation-group="'+g.id+'" placeholder="Coopération, sécurité, organisation…">'+esc(g.comment||"")+'</textarea></section><h2>Observations individuelles</h2><div class="observation-grid">'+(g.studentIds||[]).map(id=>c.students.find(st=>st.id===id)).filter(Boolean).map(st=>{let a=t.results[st.id]||{};return '<section class="observation-panel"><button type="button" class="student-detail-button" data-action="observation-student:'+st.id+'"><span class="student-name '+sexClass(st.sex)+'">'+esc(st.name)+'</span><span>AGRANDIR ↗</span></button><label>Note /20<input type="number" min="0" max="20" step=".25" data-observation-note="'+st.id+'" value="'+esc(a.note??"")+'"></label><label>Observation<textarea data-observation-student="'+st.id+'" placeholder="Observation de l’élève…">'+esc(a.comment||"")+'</textarea></label>'+btn("Écrire au Pencil","draw:"+st.id,"small")+'</section>'}).join("")+'</div>';
+content+='<div class="observation-color-bar"><span class="observation-color-label">Couleur du groupe</span><div class="observation-colors">'+groupColors.map(col=>'<button type="button" class="observation-swatch '+(g.color===col?"active":"")+'" style="background:'+col+'" data-action="observation-color:'+g.id+':'+col+'" aria-label="Choisir cette couleur" title="Choisir cette couleur">'+(g.color===col?"✓":"")+'</button>').join("")+'</div><label class="custom-color" title="Choisir une autre couleur">Personnaliser <input type="color" data-group-custom="'+g.id+'" value="'+(validGroupColor(g.color)?g.color:groupColors[0])+'"></label></div><section class="observation-panel"><h2>Observation collective</h2><textarea data-observation-group="'+g.id+'" placeholder="Coopération, sécurité, organisation…">'+esc(g.comment||"")+'</textarea></section><h2>Observations individuelles</h2><div class="observation-grid">'+(g.studentIds||[]).map(id=>c.students.find(st=>st.id===id)).filter(Boolean).map(st=>{let a=t.results[st.id]||{};return '<section class="observation-panel"><button type="button" class="student-detail-button" data-action="observation-student:'+st.id+'"><span class="student-name '+sexClass(st.sex)+'">'+esc(st.name)+'</span><span>AGRANDIR ↗</span></button><label>Note /20<input type="number" min="0" max="20" step=".25" data-observation-note="'+st.id+'" value="'+esc(a.note??"")+'"></label><label>Observation<textarea data-observation-student="'+st.id+'" placeholder="Observation de l’élève…">'+esc(a.comment||"")+'</textarea></label>'+btn("Écrire au Pencil","draw:"+st.id,"small")+'</section>'}).join("")+'</div>';
 }
 }
 
