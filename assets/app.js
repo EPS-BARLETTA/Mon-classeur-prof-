@@ -5,7 +5,7 @@
 "use strict";
 const KEY="mon-classeur-prof-v1";
 const BACKUP_REMINDER_DAYS=14;
-const APP_VERSION=8;
+const APP_VERSION=9;
 const uid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
 const initial=()=>({version:1,year:"2026–2027",classes:[]});
 const $=id=>document.getElementById(id);
@@ -172,7 +172,7 @@ observation(){
  const collective=t.observables.some(o=>observableScope(o)==="collective");
  return evalHead()+'<div class="row" style="margin-bottom:10px">'+btn("← Tous les groupes","observation-back","quiet small")+'</div><div class="bib-head" '+bibStyle(g)+'><span>'+esc(g.name)+'</span>'+btn("Modifier le groupe","terrain-rename:"+g.id,"small")+'</div>'+
  '<div class="'+(collective?"two-col":"")+'"><section class="sheet"><label class="field">Observation collective<textarea data-observation-group="'+esc(g.id)+'" placeholder="Coopération, sécurité, organisation…">'+esc(g.comment||"")+'</textarea></label></section>'+(collective?competencyPanel(t,g.levels||{},"collective",g.id):"")+'</div>'+
- '<div class="student-cards">'+members.map(st=>{const a=t.results[st.id]||{};return '<section class="student-card"><div class="student-card-head"><strong>'+esc(st.name)+'</strong>'+btn("Fiche complète","observation-student:"+st.id,"small")+'</div><label class="field">Note /20'+noteInput(st.id,a)+'</label><label class="field">Observation<textarea data-observation-student="'+esc(st.id)+'" placeholder="Ce que j’observe…">'+esc(a.comment||"")+'</textarea></label>'+competencyPanel(t,a.levels||{},"individual",st.id,true)+scoreLine(t,st.id)+'</section>'}).join("")+'</div>';
+ '<div class="student-cards">'+members.map(st=>{const a=t.results[st.id]||{};return '<section class="student-card"><div class="student-card-head"><strong>'+esc(st.name)+'</strong>'+btn("Fiche complète","observation-student:"+st.id,"small")+'</div><label class="field">Note /20'+noteField(t,st.id,a)+'</label><label class="field">Observation<textarea data-observation-student="'+esc(st.id)+'" placeholder="Ce que j’observe…">'+esc(a.comment||"")+'</textarea></label>'+competencyPanel(t,a.levels||{},"individual",st.id,true)+scoreLine(t,st.id)+'</section>'}).join("")+'</div>';
 },
 "observation-individual"(){
  const c=cls(),t=tab(),students=[...c.students].sort(byName),done=students.filter(s=>hasObservation(t,s.id)||t.results[s.id]?.status).length;
@@ -187,20 +187,20 @@ observation(){
  const panel=competencyPanel(t,a.levels||{},"individual",st.id);
  return evalHead()+'<div class="row" style="margin-bottom:10px">'+btn(g?"← "+esc(g.name):"← Liste des élèves","observation-student-back","quiet small")+'</div>'+
  '<div class="sheet-nav">'+(prev?btn("‹ <span>"+esc(prev.name)+"</span>","go-student:"+prev.id):'<span></span>')+'<div><h2>'+esc(st.name)+'</h2><span class="muted small-text">'+(i+1)+' sur '+order.length+'</span></div>'+(next?btn("<span>"+esc(next.name)+"</span> ›","go-student:"+next.id,"primary"):'<span></span>')+'</div>'+
- '<div class="two-col"><section class="sheet"><div class="seg status-seg" role="group" aria-label="Présence">'+status+'</div><label class="field">Note /20'+noteInput(st.id,a)+'</label><label class="field">Observation<textarea class="obs-text" data-observation-student="'+esc(st.id)+'" placeholder="Ce que j’observe pendant l’activité…">'+esc(a.comment||"")+'</textarea></label>'+btn(a.drawing?"Modifier la note manuscrite":"Écrire à la main","draw:"+st.id)+(a.drawing?'<img class="drawing-preview" alt="Note manuscrite de '+esc(st.name)+'" src="'+esc(safeImage(a.drawing))+'">':"")+'</section><div>'+panel+scoreLine(t,st.id)+'</div></div>';
+ '<div class="two-col"><section class="sheet"><div class="seg status-seg" role="group" aria-label="Présence">'+status+'</div><label class="field">Note /20'+noteField(t,st.id,a)+'</label><label class="field">Observation<textarea class="obs-text" data-observation-student="'+esc(st.id)+'" placeholder="Ce que j’observe pendant l’activité…">'+esc(a.comment||"")+'</textarea></label>'+btn(a.drawing?"Modifier la note manuscrite":"Écrire à la main","draw:"+st.id)+(a.drawing?'<img class="drawing-preview" alt="Note manuscrite de '+esc(st.name)+'" src="'+esc(safeImage(a.drawing))+'">':"")+'</section><div>'+panel+scoreLine(t,st.id)+'</div></div>';
 },
 table(){
  const c=cls(),t=tab(),students=[...c.students].sort(byName),ind=t.observables.filter(o=>observableScope(o)==="individual");
- const notes=students.map(s=>parseNote(t.results[s.id]?.note)).filter(n=>n!==null),absent=students.filter(s=>t.results[s.id]?.status).length;
- const pts=scored(t).length>0,calc=students.map(s=>computedScore(t,s.id)?.note).filter(n=>n!=null);
+ const notes=students.map(s=>finalNote(t,s.id)).filter(n=>n!==null),absent=students.filter(s=>t.results[s.id]?.status).length;
+ const pts=scored(t).length>0;
  const mean=notes.length?(notes.reduce((x,y)=>x+y,0)/notes.length).toFixed(2).replace(".",","):"–";
- return evalHead()+'<div class="page-head"><h2>Bilan de l’évaluation</h2><div class="row">'+(pts?btn("Reporter les notes calculées","apply-scores","primary"):"")+btn("Exporter les notes (CSV)","export-csv")+btn("Archiver en HTML","export-html")+'</div></div><div class="stats"><div><strong>'+notes.length+'/'+students.length+'</strong>élèves notés</div><div><strong>'+mean+'</strong>moyenne de classe</div><div><strong>'+absent+'</strong>absents ou dispensés</div>'+(pts?'<div><strong>'+calc.length+'/'+students.length+'</strong>notes calculées</div>':"")+'</div>'+
- (students.length?'<div class="tablewrap"><table><thead><tr><th>Élève</th>'+ind.map(o=>'<th>'+esc(o.name)+'</th>').join("")+'<th>Moyenne /4</th>'+(pts?'<th>Points</th><th>Calculée /20</th>':"")+'<th>Note /20</th><th>Observation</th></tr></thead><tbody>'+students.map(s=>{
+ return evalHead()+'<div class="page-head"><h2>Bilan de l’évaluation</h2><div class="row">'+btn("Exporter les notes (CSV)","export-csv")+btn("Archiver en HTML","export-html")+'</div></div><div class="stats"><div><strong>'+notes.length+'/'+students.length+'</strong>élèves notés</div><div><strong>'+mean+'</strong>moyenne de classe</div><div><strong>'+absent+'</strong>absents ou dispensés</div></div>'+
+ (students.length?'<div class="tablewrap"><table><thead><tr><th>Élève</th>'+ind.map(o=>'<th>'+esc(o.name)+'</th>').join("")+'<th>Moyenne /4</th>'+(pts?'<th>Points</th>':"")+'<th>Note /20</th><th>Observation</th></tr></thead><tbody>'+students.map(s=>{
   const a=t.results[s.id]||{},m=degreeMean(ind,a);
-  return '<tr><td>'+esc(s.name)+(STATUS[a.status]?' <span class="state '+a.status+'">'+STATUS[a.status]+'</span>':"")+'</td>'+ind.map(o=>'<td><div class="mini-degrees">'+[1,2,3,4].map(n=>'<button type="button" class="degree d'+n+'" aria-pressed="'+(a.levels?.[o.id]===n)+'" aria-label="'+esc(s.name)+', '+esc(o.name)+', degré '+n+'" data-action="level:'+esc(s.id)+':'+esc(o.id)+':'+n+'">'+n+'</button>').join("")+'</div></td>').join("")+'<td><b>'+(m||"–")+'</b></td>'+(pts?scoreCells(t,s.id):"")+'<td>'+noteInput(s.id,a,"input")+'</td><td><input class="input" data-observation-student="'+esc(s.id)+'" value="'+esc(a.comment||"")+'" aria-label="Observation de '+esc(s.name)+'"></td></tr>'}).join("")+'</tbody></table></div>':noStudents());
+  return '<tr><td>'+esc(s.name)+(STATUS[a.status]?' <span class="state '+a.status+'">'+STATUS[a.status]+'</span>':"")+'</td>'+ind.map(o=>'<td><div class="mini-degrees">'+[1,2,3,4].map(n=>'<button type="button" class="degree d'+n+'" aria-pressed="'+(a.levels?.[o.id]===n)+'" aria-label="'+esc(s.name)+', '+esc(o.name)+', degré '+n+'" data-action="level:'+esc(s.id)+':'+esc(o.id)+':'+n+'">'+n+'</button>').join("")+'</div></td>').join("")+'<td><b>'+(m||"–")+'</b></td>'+(pts?scoreCells(t,s.id):"")+'<td>'+noteField(t,s.id,a,"input")+'</td><td><input class="input" data-observation-student="'+esc(s.id)+'" value="'+esc(a.comment||"")+'" aria-label="Observation de '+esc(s.name)+'"></td></tr>'}).join("")+'</tbody></table></div>':noStudents());
 }
 };
-function scoreCells(t,sid){const s=computedScore(t,sid);return s.missing?'<td class="muted small-text" colspan="2">'+plural(s.missing,"compétence")+' à évaluer</td>':'<td>'+fr(s.earned)+' / '+fr(s.max)+'</td><td><b>'+fr(s.note)+'</b></td>'}
+function scoreCells(t,sid){const s=computedScore(t,sid);return s.missing?'<td class="muted small-text">'+plural(s.missing,"compétence")+' à évaluer</td>':'<td>'+fr(s.earned)+' / '+fr(s.max)+'</td>'}
 const segBtn=(id,label,n)=>'<button type="button" data-action="select-trimester:'+id+'" aria-pressed="'+(activeTrimester===id)+'">'+label+'<b>'+n+'</b></button>';
 const noStudents=()=>'<div class="empty"><p>Ajoute d’abord les élèves de cette classe.</p>'+btn("Élèves","students","primary")+'</div>';
 const noteInput=(sid,a,cls="")=>'<input class="note-input '+cls+'" type="number" inputmode="decimal" min="0" max="20" step=".25" data-observation-note="'+esc(sid)+'" value="'+esc(a.note??"")+'" aria-label="Note sur 20">';
@@ -224,7 +224,14 @@ function computedScore(t,sid){
 }
 function scoreText(t,sid){const s=computedScore(t,sid);return !s?"":s.missing?plural(s.missing,"compétence")+" à évaluer":fr(s.earned)+" / "+fr(s.max)+" points, soit "+fr(s.note)+" / 20"}
 const scoreLine=(t,sid)=>scored(t).length?'<p class="score-line" data-score="'+esc(sid)+'">'+esc(scoreText(t,sid))+'</p>':"";
-function refreshScores(t){document.querySelectorAll("[data-score]").forEach(el=>{el.textContent=scoreText(t,el.dataset.score)})}
+/* Avec des points, la note est calculée ; sans points, c'est la note saisie à la main qui compte. */
+function finalNote(t,sid){return scored(t).length?computedScore(t,sid).note:parseNote(t.results[sid]?.note)}
+const autoNote=(t,sid)=>{const n=finalNote(t,sid);return n===null?"–":fr(n)};
+function noteField(t,sid,a,cls=""){return scored(t).length?'<output class="note-auto" data-note-auto="'+esc(sid)+'">'+esc(autoNote(t,sid))+'</output>':noteInput(sid,a,cls)}
+function refreshScores(t){
+ document.querySelectorAll("[data-score]").forEach(el=>{el.textContent=scoreText(t,el.dataset.score)});
+ document.querySelectorAll("[data-note-auto]").forEach(el=>{el.textContent=autoNote(t,el.dataset.noteAuto)});
+}
 function pointsTotal(t){const max=scored(t).reduce((n,o)=>n+Number(o.points),0);return !max?"Indique des points pour calculer la note.":max===20?"Total : 20 points.":"Total : "+fr(max)+" points, ramenés sur 20 dans la note."}
 function evalRow(t){
  const c=cls(),seen=Object.keys(t.results).filter(id=>hasObservation(t,id)).length;
@@ -377,33 +384,54 @@ function exportBackup(){data.lastBackup=new Date().toISOString();save();exportFi
 function csvCell(v){let s=String(v??"");if(/^[=+\-@]/.test(s))s="'"+s;return /[;"\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
 function exportCsv(c,t){
  const ind=t.observables.filter(o=>observableScope(o)==="individual");
- const pts=scored(t).length>0,rows=[["Élève","Statut",...ind.map(o=>o.name),"Moyenne /4",...(pts?["Points","Calculée /20"]:[]),"Note /20","Observation"]];
- [...c.students].sort(byName).forEach(s=>{const a=t.results[s.id]||{};rows.push([s.name,STATUS[a.status]||"",...ind.map(o=>a.levels?.[o.id]||""),degreeMean(ind,a),...(pts?(s0=>s0.missing?["",""]:[fr(s0.earned)+"/"+fr(s0.max),fr(s0.note)])(computedScore(t,s.id)):[]),String(a.note??"").replace(".",","),a.comment||""])});
+ const pts=scored(t).length>0,rows=[["Élève","Statut",...ind.map(o=>o.name),"Moyenne /4",...(pts?["Points"]:[]),"Note /20","Observation"]];
+ [...c.students].sort(byName).forEach(s=>{const a=t.results[s.id]||{};rows.push([s.name,STATUS[a.status]||"",...ind.map(o=>a.levels?.[o.id]||""),degreeMean(ind,a),...(pts?(s0=>[s0.missing?"":fr(s0.earned)+"/"+fr(s0.max)])(computedScore(t,s.id)):[]),finalNote(t,s.id)===null?"":fr(finalNote(t,s.id)),a.comment||""])});
  exportFile("notes-"+safeName(c.name)+"-"+safeName(t.name)+"-"+today()+".csv","﻿"+rows.map(r=>r.map(csvCell).join(";")).join("\r\n"),"text/csv;charset=utf-8");
 }
 function archiveHtml(tableId){
  const c=cls(),t=c?.tables.find(x=>x.id===tableId);if(!c||!t){toast("Ouvre une évaluation avant de l’archiver.");return}
- const e=esc,students=[...c.students].sort(byName),groups=t.groups,results=t.results;
- const degree=(o,n)=>'<p>'+e(o.name)+' : <b>degré '+n+'</b>, '+e(degreeText(o,n))+'</p>';
- const style='*{box-sizing:border-box}body{margin:0;background:#eef1f4;color:#14263d;font:17px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:900px;margin:auto;padding:24px 16px 60px}header{background:#14263d;color:#fff;padding:24px;border-radius:8px;border-bottom:6px solid #f5c400;margin-bottom:20px}header h1{margin:0 0 6px;font-size:28px}header p{margin:0;color:#d5dfe9}.box,.student{background:#fff;border:1px solid #d3dbe4;border-radius:8px;margin:8px 0;overflow:hidden}.box{padding:14px 16px}.box h2{font-size:18px;margin:0 0 6px}.student summary{display:flex;align-items:center;gap:10px;cursor:pointer;padding:14px 16px;font-weight:700}.student .body{padding:14px 16px;border-top:1px solid #d3dbe4}.student img{max-width:100%;height:auto;border:1px solid #d3dbe4;border-radius:8px}.tag{background:#e4eef8;color:#134680;padding:2px 8px;border-radius:5px;font-size:14px;margin-left:auto}.label{font-size:14px;font-weight:700;color:#46586d;margin-top:10px}pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:16px 0 8px}.toolbar button{border:1.5px solid #aab7c6;background:#fff;border-radius:8px;padding:10px 14px;font:inherit;font-weight:700}.muted{color:#46586d;font-size:15px}@media print{body{background:#fff}.toolbar button{display:none}.student{break-inside:avoid}}';
- const parts=['<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+e(c.name)+', '+e(t.name)+'</title><style>'+style+'</style></head><body><main><header><h1>'+e(t.name)+'</h1><p>'+e(c.name)+', '+e(data.year)+'. Archivé le '+e(new Date().toLocaleString("fr-FR"))+'</p></header>'];
- groups.forEach(g=>{
-  const names=g.studentIds.map(id=>students.find(st=>st.id===id)).filter(Boolean).map(st=>st.name);
-  const items=t.observables.filter(o=>observableScope(o)==="collective"&&g.levels?.[o.id]);
-  parts.push('<section class="box"><h2>'+e(g.name)+'</h2><p class="muted">'+e(names.join(", "))+'</p>'+(g.comment?'<pre>'+e(g.comment)+'</pre>':"")+items.map(o=>degree(o,g.levels[o.id])).join("")+'</section>');
+ const e=esc,students=[...c.students].sort(byName),groups=t.groups,pts=scored(t).length>0;
+ const groupOf=sid=>groups.find(g=>g.studentIds.includes(sid));
+ const levelOf=(o,sid)=>observableScope(o)==="collective"?groupOf(sid)?.levels?.[o.id]:t.results[sid]?.levels?.[o.id];
+ const notes=students.map(s=>finalNote(t,s.id)).filter(n=>n!==null);
+ const mean=notes.length?fr(Math.round(notes.reduce((x,y)=>x+y,0)/notes.length*100)/100):"–";
+ const absent=students.filter(s=>t.results[s.id]?.status).length;
+ const stat=(v,l)=>'<div class="stat"><strong>'+v+'</strong>'+l+'</div>';
+ const degreeBadge=(n,o)=>n?'<span class="d d'+n+'">'+n+'</span>'+(Number(o.points)>0?'<small>'+pointsLabel(degreePoints(o,n))+'</small>':""):'<span class="none">–</span>';
+ const style='*{box-sizing:border-box}body{margin:0;background:#f6f4ee;color:#14263d;font:17px/1.45 "Avenir Next",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:1040px;margin:auto;padding:20px 16px 60px}header{background:#1b2c40;color:#fff;padding:24px 26px;border-radius:14px;border-bottom:6px solid #7647a4;margin-bottom:16px}header h1{margin:0 0 4px;font-size:32px;line-height:1.1}header p{margin:0;color:#d5dfe9}h2{font-size:21px;margin:26px 0 10px;color:#5f3786}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.stat{background:#fff;border-radius:10px;padding:12px 16px;border-left:6px solid #7647a4;font-size:15px;color:#46586d;box-shadow:0 3px 10px #1b2c4014}.stat:nth-child(2){border-left-color:#177f73}.stat:nth-child(3){border-left-color:#285c9d}.stat:nth-child(4){border-left-color:#b0521e}.stat strong{display:block;font-size:28px;line-height:1.15;color:#14263d}.scale{display:grid;gap:6px}.scale div{display:flex;justify-content:space-between;gap:12px;background:#fff;border-radius:8px;padding:8px 14px;box-shadow:0 2px 6px #1b2c400f}.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}.tools input{flex:1 1 200px;min-height:44px;padding:8px 12px;border:1.5px solid #aab7c6;border-radius:8px;font:inherit}.tools button{min-height:44px;border:1.5px solid #aab7c6;background:#fff;color:#14263d;border-radius:8px;padding:8px 14px;font:inherit;font-weight:700}.wrap{overflow:auto;background:#fff;border-radius:10px;box-shadow:0 3px 10px #1b2c4014}table{border-collapse:collapse;width:100%;font-size:15px}th{background:#efe7f7;color:#5f3786;text-align:left;vertical-align:bottom;font-size:14px}td,th{padding:8px 10px;border-bottom:1px solid #e0ded6}td:first-child,th:first-child{position:sticky;left:0;background:#fff;min-width:170px}th:first-child{background:#efe7f7}td a{color:inherit;font-weight:600;text-decoration:none}td.num{font-weight:700;font-size:17px;white-space:nowrap}.d{display:inline-grid;place-items:center;width:26px;height:26px;margin-right:5px;border-radius:6px;color:#fff;font-weight:700;font-size:14px}.d1{background:#b3372f}.d2{background:#a86a00}.d3{background:#1c5fa6}.d4{background:#0e7a63}small{color:#46586d}.none{color:#8a97a6}.group{background:#fff;border-radius:10px;overflow:hidden;margin:8px 0;box-shadow:0 2px 6px #1b2c400f}.bib{padding:8px 14px;font-weight:700}.group .body{padding:10px 14px}.student{background:#fff;border-radius:10px;margin:8px 0;overflow:hidden;box-shadow:0 2px 6px #1b2c400f}.student summary{display:flex;align-items:center;gap:10px;cursor:pointer;padding:13px 16px;font-weight:700}.student.empty summary{color:#6b7886;font-weight:500}.student .body{padding:12px 16px;border-top:1px solid #e0ded6}.tag{padding:2px 8px;border-radius:6px;font-size:14px;background:#e7ebf0;color:#3f5062;white-space:nowrap}.tag.note{margin-left:auto;background:#efe7f7;color:#5f3786;font-size:16px;font-weight:700}.tag.first{margin-left:auto}.tag.first+.tag.note{margin-left:0}.comp{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:8px 0;border-bottom:1px solid #eeece5}.comp p{grid-column:1/-1;margin:0;font-size:15px;color:#46586d}.comp b{font-weight:600}.total{margin:10px 0 0;padding:8px 12px;border-radius:8px;background:#efe7f7;color:#5f3786;font-weight:700}.label{font-size:14px;font-weight:700;color:#46586d;margin-top:12px}pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0}img{max-width:100%;height:auto;border:1px solid #e0ded6;border-radius:8px}.muted{color:#46586d;font-size:15px}@media print{body{background:#fff;font-size:12px}main{max-width:none;padding:0}header{-webkit-print-color-adjust:exact;print-color-adjust:exact}.tools{display:none}.student{break-inside:avoid;box-shadow:none;border:1px solid #ddd}.d{-webkit-print-color-adjust:exact;print-color-adjust:exact}.student.empty{display:none}}';
+ const parts=['<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+e(t.name)+', '+e(c.name)+'</title><style>'+style+'</style></head><body><main><header><h1>'+e(t.name)+'</h1><p>'+e(c.name)+', '+e(data.year)+(trimesterLabels[t.trimester]?', '+trimesterLabels[t.trimester]:"")+'. Archivé le '+e(new Date().toLocaleDateString("fr-FR"))+'.</p></header>'];
+ parts.push('<section class="stats">'+stat(notes.length+'/'+students.length,"élèves notés")+stat(mean,"moyenne de classe")+stat(notes.length?fr(Math.min(...notes))+" à "+fr(Math.max(...notes)):"–","note min. à max.")+stat(absent,"absents ou dispensés")+'</section>');
+ if(t.observables.length)parts.push('<h2>Compétences évaluées</h2><div class="scale">'+t.observables.map(o=>'<div><span>'+e(o.name)+(observableScope(o)==="collective"?' <small>(par groupe)</small>':"")+'</span><b>'+(Number(o.points)>0?pointsLabel(Number(o.points)):"sans points")+'</b></div>').join("")+'</div>');
+ parts.push('<h2>Récapitulatif</h2><div class="tools"><input id="q" type="search" placeholder="Chercher un élève" aria-label="Chercher un élève"><button type="button" id="sort-name">Trier par nom</button><button type="button" id="sort-note">Trier par note</button></div><div class="wrap"><table><thead><tr><th>Élève</th>'+t.observables.map(o=>'<th>'+e(o.name)+'</th>').join("")+(pts?'<th>Points</th>':"")+'<th>Note /20</th></tr></thead><tbody id="rows">');
+ students.forEach((st,i)=>{
+  const r=t.results[st.id]||{},n=finalNote(t,st.id),s0=computedScore(t,st.id);
+  parts.push('<tr data-name="'+e(st.name.toLowerCase())+'" data-note="'+(n??-1)+'"><td><a href="#e'+i+'">'+e(st.name)+'</a>'+(STATUS[r.status]?' <span class="tag">'+STATUS[r.status]+'</span>':"")+'</td>'+t.observables.map(o=>'<td>'+degreeBadge(levelOf(o,st.id),o)+'</td>').join("")+(pts?'<td>'+(s0.missing?'<small>'+plural(s0.missing,"compétence")+' à évaluer</small>':fr(s0.earned)+' / '+fr(s0.max))+'</td>':"")+'<td class="num">'+(n===null?"–":fr(n))+'</td></tr>');
  });
- parts.push('<div class="toolbar"><span class="muted">'+students.length+' élèves</span><button type="button" onclick="document.querySelectorAll(\'.student\').forEach(x=>x.open=!x.open)">Tout déplier ou replier</button></div>');
- students.forEach(st=>{
-  const r=results[st.id]||{},note=r.note!==""&&r.note!=null?String(r.note):"",rated=t.observables.filter(o=>observableScope(o)==="individual"&&r.levels?.[o.id]);
-  parts.push('<details class="student"><summary><span>'+e(st.name)+'</span>'+(STATUS[r.status]?'<span class="tag">'+STATUS[r.status]+'</span>':"")+(note?'<span class="tag">'+e(note)+'/20</span>':"")+'</summary><div class="body">');
-  if(rated.length)parts.push('<div class="label">Compétences</div>'+rated.map(o=>degree(o,r.levels[o.id])).join(""));
-  if(scored(t).length&&scoreText(t,st.id))parts.push('<div class="label">Barème</div><p>'+e(scoreText(t,st.id))+'</p>');
+ parts.push('</tbody></table></div>');
+ if(groups.length){
+  parts.push('<h2>Groupes</h2>');
+  groups.forEach(g=>{
+   const names=g.studentIds.map(id=>students.find(st=>st.id===id)).filter(Boolean).map(st=>st.name);
+   const items=t.observables.filter(o=>observableScope(o)==="collective"&&g.levels?.[o.id]);
+   parts.push('<section class="group"><div class="bib" style="background:'+groupColor(g)+';color:'+onColor(groupColor(g))+'">'+e(g.name)+'</div><div class="body"><p class="muted">'+e(names.join(", "))+'</p>'+(g.comment?'<pre>'+e(g.comment)+'</pre>':"")+items.map(o=>'<div class="comp"><b>'+e(o.name)+'</b><span>'+degreeBadge(g.levels[o.id],o)+'</span><p>'+e(degreeText(o,g.levels[o.id]))+'</p></div>').join("")+'</div></section>');
+  });
+ }
+ parts.push('<h2>Détail par élève</h2><div class="tools"><button type="button" id="toggle">Tout déplier ou replier</button></div><div id="details">');
+ students.forEach((st,i)=>{
+  const r=t.results[st.id]||{},n=finalNote(t,st.id),g=groupOf(st.id),s0=computedScore(t,st.id);
+  const rated=t.observables.filter(o=>levelOf(o,st.id)),missing=t.observables.filter(o=>!levelOf(o,st.id));
+  const has=n!==null||rated.length||r.comment||safeImage(r.drawing)||r.status;
+  parts.push('<details class="student'+(has?"":" empty")+'" id="e'+i+'" data-name="'+e(st.name.toLowerCase())+'"><summary><span>'+e(st.name)+'</span>'+(STATUS[r.status]?'<span class="tag first">'+STATUS[r.status]+'</span>':"")+'<span class="tag note">'+(n===null?(has?"À compléter":"Non évalué"):fr(n)+" / 20")+'</span></summary><div class="body">');
+  if(g)parts.push('<p class="muted">'+e(g.name)+'</p>');
+  rated.forEach(o=>{const n0=levelOf(o,st.id);parts.push('<div class="comp"><b>'+e(o.name)+(observableScope(o)==="collective"?' <small>(groupe)</small>':"")+'</b><span>'+degreeBadge(n0,o)+'</span><p>'+e(degreeText(o,n0))+'</p></div>')});
+  missing.forEach(o=>parts.push('<div class="comp"><b>'+e(o.name)+'</b><span class="none">Non évaluée</span></div>'));
+  if(s0&&!s0.missing)parts.push('<p class="total">Total : '+fr(s0.earned)+' / '+fr(s0.max)+' points, soit '+fr(s0.note)+' / 20</p>');
   if(r.comment)parts.push('<div class="label">Observation</div><pre>'+e(r.comment)+'</pre>');
   if(safeImage(r.drawing))parts.push('<div class="label">Note manuscrite</div><img alt="Note manuscrite" src="'+r.drawing+'">');
-  if(!r.comment&&!safeImage(r.drawing)&&!note&&!rated.length)parts.push('<p class="muted">Aucune observation enregistrée.</p>');
+  if(!has)parts.push('<p class="muted">Aucune observation enregistrée.</p>');
   parts.push('</div></details>');
  });
- parts.push('<p class="muted">Archive consultable sans connexion. Elle contient des données d’élèves : conserve-la dans un espace privé.</p></main><script>addEventListener("beforeprint",function(){document.querySelectorAll(".student").forEach(function(x){x.open=true})})<\/script></body></html>');
+ parts.push('</div><p class="muted">Archive consultable sans connexion. Elle contient des données d’élèves : conserve-la dans un espace privé.</p></main><script>(function(){var $=function(i){return document.getElementById(i)},rows=$("rows"),all=function(s){return Array.prototype.slice.call(document.querySelectorAll(s))};function sort(f){all("#rows tr").sort(f).forEach(function(r){rows.appendChild(r)})}$("sort-name").onclick=function(){sort(function(a,b){return a.dataset.name.localeCompare(b.dataset.name,"fr")})};$("sort-note").onclick=function(){sort(function(a,b){return b.dataset.note-a.dataset.note})};$("q").oninput=function(){var q=this.value.toLowerCase();all("[data-name]").forEach(function(x){x.style.display=x.dataset.name.indexOf(q)<0?"none":""})};$("toggle").onclick=function(){var d=all(".student"),open=d.some(function(x){return !x.open});d.forEach(function(x){x.open=open})};rows.onclick=function(ev){var a=ev.target.closest("a");if(a)$(a.getAttribute("href").slice(1)).open=true};addEventListener("beforeprint",function(){all(".student").forEach(function(x){x.open=true})})})()<\/script></body></html>');
  exportFile("evaluation-"+safeName(c.name)+"-"+safeName(t.name)+"-"+today()+".html",parts.join(""),"text/html;charset=utf-8");
 }
 
@@ -593,14 +621,6 @@ const actions={
   refreshScores(t);
  },
  level(sid,oid,n){updateResult(sid,r=>{r.levels=r.levels||{};r.levels[oid]=r.levels[oid]===Number(n)?null:Number(n)});render()},
- "apply-scores"(){
-  const c=cls(),t=tab(),list=c.students.map(s=>({s,note:computedScore(t,s.id)?.note})).filter(x=>x.note!=null);
-  if(!list.length){toast("Aucune note à reporter : évalue d’abord toutes les compétences notées.");return}
-  const changed=list.filter(x=>{const n=t.results[x.s.id]?.note;return n!==""&&n!=null&&parseNote(n)!==x.note}).length;
-  if(changed&&!confirm(plural(changed,"note")+" déjà saisie(s) seront remplacée(s). Continuer ?"))return;
-  list.forEach(x=>updateResult(x.s.id,r=>{r.note=String(x.note)}));
-  render();toast(plural(list.length,"note")+" "+(list.length>1?"reportées":"reportée")+".");
- },
  "set-status"(sid,status){updateResult(sid,r=>{if(status)r.status=status;else delete r.status});render()},
  "terrain-pick"(id){if(terrainSelection.has(id))terrainSelection.delete(id);else terrainSelection.add(id);render()},
  "terrain-clear"(){terrainSelection.clear();render()},
