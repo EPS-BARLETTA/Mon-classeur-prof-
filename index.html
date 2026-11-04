@@ -333,7 +333,7 @@ body{background:#f6f6f2;color:#263342}
 .criterion-card-4 .criterion-number{background:#dcf2e8;color:#20735d}
 .criterion-card p{margin:1px 0!important;color:#415a70;line-height:1.4;font-size:12px;overflow-wrap:anywhere}
 @media(max-width:410px){.criterion-card{grid-template-columns:1fr;gap:5px}}
-</style></head><body><div id="app"></div><input id="import" type="file" accept=".json,application/json" hidden><input id="csv-import" type="file" accept=".csv,text/csv,text/plain" hidden><script>
+.criterion-card{grid-template-columns:77px minmax(0,1fr)!important}.criterion-card-head strong{font-size:12px!important}.criterion-card p{font-size:12px!important;line-height:1.5!important}.criterion-source-note{margin:9px 3px 3px!important;color:#667c93;font-size:11px;line-height:1.4}.competency-criteria[open]{padding-bottom:4px}</style></head><body><div id="app"></div><input id="import" type="file" accept=".json,application/json" hidden><input id="csv-import" type="file" accept=".csv,text/csv,text/plain" hidden><script>
 (function(){
 "use strict";
 const KEY="mon-classeur-prof-v1";
@@ -461,7 +461,7 @@ function openApsaCatalog(){
   let key=keys[Number($("apsa-select")?.value)],names=APSA_CATALOG[key]||[],picked=[...document.querySelectorAll(".apsa-check:checked")];
   if(!picked.length){alert("Sélectionne au moins une compétence.");return}
   t.observables=t.observables||[];let added=0,scope=input("apsa-scope")==="collective"?"collective":"individual",refLevel=input("apsa-ref-level");
-  picked.forEach(check=>{let name=names[Number(check.value)];if(!name||t.observables.some(o=>apsaKey(o.name)===apsaKey(name)&&observableScope(o)===scope))return;t.observables.push({id:uid(),name,scope,descriptors:suggestedDescriptors(name,key),apsa:key,refLevel});added++});
+  picked.forEach(check=>{let name=names[Number(check.value)];if(!name||t.observables.some(o=>apsaKey(o.name)===apsaKey(name)&&observableScope(o)===scope))return;t.observables.push({id:uid(),name,scope,descriptors:expectedDescriptors(name,key,refLevel),apsa:key,refLevel});added++});
   if(!added){alert("Les compétences choisies sont déjà dans cette évaluation.");return}
   save();close();render();
  });
@@ -470,6 +470,47 @@ function openApsaCatalog(){
 
 /* Reperes de progression pedagogique inspires de l'approche connaissances/capacites/attitudes
    des programmes EPS 2008 (college) et 2010 (lycee), sans reproduction de leurs niveaux officiels. */
+
+/* Interpretations operationnelles, modifiables, des competences attendues dans l'esprit
+   des programmes EPS 2008 (college) et 2010 (lycee). Aucune citation officielle supposee. */
+function specificAction(name,apsa){
+ const n=apsaKey(name),a=apsaKey(apsa);
+ if(n.includes("demarquer"))return ["Reste derrière son défenseur, se déplace tardivement et ne propose pas de réception exploitable.","Cherche un espace libre, mais ses appels restent tardifs ou peu visibles pour le porteur.","Se rend disponible à distance de passe, change de direction et offre une solution claire au bon moment.","Anticipe les déplacements, alterne appels et changements de rythme pour créer régulièrement un espace favorable."];
+ if(n.includes("progresser le disque")||n.includes("transmission"))return ["Tente des passes risquées ou imprécises, sans prendre en compte ses partenaires.","Réalise quelques passes courtes valides, mais lit difficilement l'opposition et les déplacements.","Fait progresser le disque par des passes adaptées, sûres et opportunes vers un partenaire démarqué.","Enchaîne rapidement les passes pertinentes et oriente le jeu pour déséquilibrer la défense."];
+ if(n.includes("defendre sans contact"))return ["Perd son adversaire ou commet des contacts ; ne gêne pas la progression du disque.","Suit son adversaire de manière irrégulière et gêne ponctuellement les passes sans contact.","Se place entre adversaire et espace favorable, suit les déplacements et défend sans contact.","Anticipe les lignes de passe, coordonne son placement avec ses partenaires et récupère sans faute."];
+ if(n.includes("esprit du jeu")||n.includes("auto arbitrage"))return ["Connaît mal les règles et interrompt le jeu par des contestations ou des comportements inadaptés.","Respecte les règles simples avec rappel ; participe parfois à la résolution d'un désaccord.","Applique les règles, annonce ses fautes et règle les désaccords par un échange respectueux.","Favorise un jeu équitable, aide à résoudre les litiges et fait vivre l'auto-arbitrage avec constance."];
+ if(n.includes("allure")||n.includes("projet de performance"))return ["Part trop vite ou trop lentement et ne maintient pas l'allure visée.","Identifie une allure de référence mais présente des écarts importants entre les passages.","Respecte une allure annoncée, exploite les temps intermédiaires et ajuste son effort.","Anticipe les variations, régule précisément son allure et adapte son projet aux résultats observés."];
+ if(n.includes("temps")||n.includes("chronometreur"))return ["Relève des temps incomplets ou interprète difficilement les écarts.","Recueille des temps simples mais peine à en tirer une décision pour la course.","Mesure avec fiabilité, compare les passages et formule un ajustement pertinent.","Analyse les tendances, justifie les choix d'allure et conseille efficacement un partenaire."];
+ if(n.includes("assur")||n.includes("securite")||n.includes("sécurité"))return ["Oublie des contrôles essentiels ou agit sans appliquer la procédure de sécurité.","Applique les contrôles avec rappels et communique de façon encore irrégulière.","Vérifie systématiquement le matériel et les procédures, communique clairement et agit en sécurité.","Anticipe les risques, maintient des contrôles constants et aide son partenaire à sécuriser son action."];
+ if(n.includes("appui")||n.includes("voie"))return ["Grimpe principalement en traction et hésite longtemps sans anticiper les prises.","Utilise quelques appuis efficaces, mais équilibre et lecture de la voie restent fragiles.","Lit une séquence de prises, transfère son poids et progresse avec des appuis adaptés.","Anticipe plusieurs mouvements, économise ses efforts et adapte finement ses placements à la voie."];
+ if(n.includes("recev")||n.includes("continuite")||n.includes("échange"))return ["Se déplace tard et interrompt souvent l'échange.","Réalise des renvois simples mais manque de régularité dans son placement.","Se place tôt, contrôle la trajectoire et entretient régulièrement l'échange.","Anticipe, varie les réponses et crée des conditions favorables pour poursuivre ou conclure l'échange."];
+ if(n.includes("cooper")||n.includes("communiquer")||n.includes("partenaire"))return ["Agit isolément et communique peu avec ses partenaires.","Coopère sur sollicitation et transmet des informations parfois tardives.","Partage des informations utiles et coordonne ses actions avec celles du groupe.","Anticipe les besoins collectifs, facilite les choix de l'équipe et soutient les partenaires."];
+ if(n.includes("placement")||n.includes("replac"))return ["Reste statique ou se trouve souvent hors de la zone d'action.","Se replace après un délai et ajuste parfois sa position.","Se replace rapidement et choisit une position adaptée à la situation.","Anticipe les trajectoires et optimise son placement pour préparer l'action suivante."];
+ if(n.includes("chor")||a.includes("danse"))return ["Réalise des gestes isolés peu lisibles et n'assume pas son intention.","Enchaîne quelques actions expressives avec des ruptures ou hésitations.","Compose et interprète une séquence cohérente en variant espace, rythme et énergie.","Affirme une intention artistique lisible et ajuste finement ses choix au collectif."];
+ if(n.includes("charge")||n.includes("posture")||a.includes("musculation"))return ["Adopte une posture instable ou une charge inadaptée à sa capacité.","Corrige certains placements sur rappel et adapte parfois la charge.","Contrôle sa posture, sa respiration et le dosage de l'effort en lien avec son objectif.","Régule précisément la charge, analyse ses sensations et ajuste son projet en autonomie."];
+ return [
+  "L'action «"+name+"» reste très irrégulière, inadaptée à la situation ou réalisée sans les repères nécessaires.",
+  "L'action «"+name+"» réussit dans des situations simples, avec aide, mais manque de régularité.",
+  "L'action «"+name+"» est réalisée régulièrement et de façon autonome dans une situation habituelle.",
+  "L'action «"+name+"» est efficace, stable et adaptée à des situations variées, avec des choix justifiés."
+ ];
+}
+function expectedDescriptors(name,apsa,refLevel){
+ const levels=["N1","N2","N3","N4"],ref=levels.includes(refLevel)?refLevel:referenceLevels()[0];
+ const actions=specificAction(name,apsa);
+ const context=ref==="N1"?"dans une opposition aménagée avec repères simples":ref==="N2"?"dans une situation de pratique progressivement complexe":ref==="N3"?"dans une situation représentative de l'APSA avec prise de décision autonome":"dans une situation exigeante avec anticipation et adaptation";
+ return actions.map((v,i)=>"Degré "+(i+1)+" — "+v+" Attendu observé "+context+".");
+}
+function isGeneratedDescriptor(value){
+ const v=String(value||"");
+ return /^(?:Degré\s*[1-4]\s*[·—–:-]|N[1-4]\s*[·—–:-]|Niveau\s*[1-4]\s*[·—–:-])/i.test(v);
+}
+function actualDescriptors(o){
+ const old=Array.isArray(o?.descriptors)?o.descriptors:[];
+ const defaults=expectedDescriptors(o?.name||"",o?.apsa||tab()?.name||"",resolvedReference(o));
+ return defaults.map((v,i)=>!old[i]||isGeneratedDescriptor(old[i])?v:old[i]);
+}
+
 function suggestedDescriptors(name,apsa){
  const subject=String(name||"").trim();
  const area=String(apsa||"").toLowerCase();
@@ -482,9 +523,9 @@ function suggestedDescriptors(name,apsa){
  ];
 }
 function descriptorFields(o){
- let drafts=suggestedDescriptors(o?.name||"",o?.apsa||tab()?.name||"");
+ let drafts=expectedDescriptors(o?.name||"",o?.apsa||tab()?.name||"",resolvedReference(o));
  let existing=o?.descriptors||[];
- return [1,2,3,4].map(n=>field("Critère · Degré de maîtrise "+n,"fdesc"+n,existing[n-1]||drafts[n-1])).join("");
+ return [1,2,3,4].map(n=>field("Critère · Degré de maîtrise "+n,"fdesc"+n,existing[n-1]&&!isGeneratedDescriptor(existing[n-1])?existing[n-1]:drafts[n-1])).join("");
 }
 function fillSuggestedDescriptors(){
  const name=input("fname");
@@ -492,12 +533,12 @@ function fillSuggestedDescriptors(){
  const existing=[1,2,3,4].map(n=>input("fdesc"+n));
  const filled=existing.filter(Boolean).length;
  if(filled&& !confirm("Remplacer les critères affichés par une nouvelle proposition ? Les modifications non enregistrées seront perdues."))return;
- const drafts=suggestedDescriptors(name,tab()?.name||"");
+ const drafts=expectedDescriptors(name,tab()?.name||"",input("freflevel"));
  drafts.forEach((v,i)=>{let el=$("fdesc"+(i+1));if(el)el.value=v});
 }
 
 function observableScope(o){return o.scope==="collective"?"collective":"individual"}
-function levelTitle(o,n){return (o.descriptors&&o.descriptors[n-1])||["Degré 1 · Débutant","Degré 2 · En cours","Degré 3 · Maîtrisé","Degré 4 · Très bien maîtrisé"][n-1]}
+function levelTitle(o,n){return actualDescriptors(o)[n-1]}
 
 function shortCriterion(o,n){
  const full=String(levelTitle(o,n)||"").trim();
@@ -507,9 +548,9 @@ function shortCriterion(o,n){
  return clean||full;
 }
 function criterionDetails(o){
- const headings=["À construire","En progression","Autonome","Très bien maîtrisé"];
- return '<details class="competency-criteria"><summary><span>Consulter les critères</span><span class="criterion-chevron">⌄</span></summary><div class="criterion-cards">'+[1,2,3,4].map(n=>'<div class="criterion-card criterion-card-'+n+'"><div class="criterion-card-head"><span class="criterion-number">'+n+'</span><strong>'+headings[n-1]+'</strong></div><p>'+esc(shortCriterion(o,n))+'</p></div>').join("")+'</div></details>';
+ return '<details class="competency-criteria"><summary><span>Voir les critères détaillés · '+esc(referenceLevelLabel(resolvedReference(o)))+'</span><span class="criterion-chevron">⌄</span></summary><div class="criterion-cards">'+[1,2,3,4].map(n=>'<div class="criterion-card criterion-card-'+n+'"><div class="criterion-card-head"><span class="criterion-number">'+n+'</span><strong>Degré '+n+'</strong></div><p>'+esc(levelTitle(o,n).replace(new RegExp("^Degré\\s*"+n+"\\s*[—–·:-]\\s*"),""))+'</p></div>').join("")+'</div><p class="criterion-source-note">Repères pédagogiques construits à partir de l’approche connaissances, capacités et attitudes des anciens programmes EPS ; formulations modifiables, non officielles.</p></details>';
 }
+
 function competencyPanel(t,values,scope,target){
  const items=(t.observables||[]).filter(o=>observableScope(o)===scope);
  if(!items.length)return '<section class="competency-panel"><div class="competency-title"><strong>Compétences '+(scope==="collective"?"collectives":"individuelles")+'</strong>'+competencyActions()+'</div><p class="muted">Ajoute une compétence sans quitter cette observation.</p></section>';
@@ -667,8 +708,8 @@ if(act==="add-observable"||act==="edit-observable"){
  modal(o?"Modifier les critères":"Créer une compétence",(o?"":'<p class="muted">Écris une compétence puis utilise « Proposer les niveaux » pour obtenir quatre critères éditables.</p>')+nameLabel+referenceSelect(o?.refLevel,"freflevel")+scopeLabel+'<div class="descriptor-tools"><strong>Critères de réussite : 4 degrés de maîtrise</strong>'+btn("Proposer les niveaux","prefill-descriptors","small")+'</div><p class="descriptor-hint">Propositions pédagogiques modifiables. N1 et N2 correspondent au collège ; N3 et N4 au lycée. Les degrés 1 à 4 servent uniquement à évaluer la maîtrise.</p>'+prefilled+(o?'<div class="toolbar">'+btn("Supprimer cet observable","delete-observable:"+o.id,"danger")+'</div>':""),()=>{
  let name=input("fname");if(!name){alert("Indique le nom de la compétence.");return}
  let scope=input("fscope"),refLevel=input("freflevel"),descriptors=[1,2,3,4].map(n=>input("fdesc"+n));
- if(!descriptors.some(Boolean))descriptors=suggestedDescriptors(name,o?.apsa||t.name);
- if(o){o.name=name;o.scope=scope;o.descriptors=descriptors;o.refLevel=refLevel}
+ if(!descriptors.some(Boolean))descriptors=expectedDescriptors(name,o?.apsa||t.name,refLevel);
+ if(o){o.name=name;o.scope=scope;o.descriptors=descriptors.map((v,i)=>isGeneratedDescriptor(v)?expectedDescriptors(name,o.apsa||t.name,refLevel)[i]:v);o.refLevel=refLevel}
  else t.observables.push({id:uid(),name,scope,descriptors,refLevel});
  save();close();render();
  })
