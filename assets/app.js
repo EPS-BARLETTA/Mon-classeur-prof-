@@ -108,7 +108,7 @@ function close(){const host=$("modalhost");if(host)host.innerHTML="";window._mod
 /* ---------- Rendu ---------- */
 const pages={
 home(){
- return '<section class="cover"><svg class="cover-court" viewBox="0 0 800 440" aria-hidden="true" preserveAspectRatio="xMidYMid slice"><g fill="none" stroke="currentColor" stroke-width="5"><rect x="30" y="30" width="740" height="380"/><path d="M400 30v380"/><circle cx="400" cy="220" r="72"/><path d="M30 120h110v200H30M770 120H660v200h110"/></g></svg><div class="cover-content"><p class="cover-kicker">Le carnet de terrain EPS</p><h1>Mon Classeur Prof</h1><p class="cover-lead">Vos classes, vos groupes, vos observations.<br>Un espace pensé pour enseigner, pas pour gérer des tableaux.</p>'+btn("Entrer dans mon classeur","classes","primary cover-btn")+'</div><div class="cover-foot"><span>Données conservées sur cet appareil</span><button type="button" data-action="privacy-info">Confidentialité et sauvegardes</button></div></section>';
+ return '<section class="hero hero-refined"><div class="hero-content"><div class="eyebrow">LE CARNET DE TERRAIN EPS</div><h1>Mon Classeur<br>Prof<span class="hero-dot">.</span></h1><p>Vos classes, vos groupes, vos observations.<br>Un espace pensé pour enseigner, pas pour gérer des tableaux.</p>'+btn("Entrer dans mon classeur","classes","primary")+'<div class="hero-features"><span>◉ Classes et groupes</span><span>✎ Apple Pencil</span><span>▣ Évaluations</span></div></div><div class="hero-bottom"><span>⌁ Données conservées sur cet iPad</span><button type="button" data-action="privacy-info" class="privacy-link">Confidentialité et sauvegardes</button></div></section>';
 },
 classes(){
  const active=data.classes.filter(c=>!c.archived),archived=data.classes.filter(c=>c.archived);

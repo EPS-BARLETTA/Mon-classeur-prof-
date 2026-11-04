@@ -21,5 +21,5 @@ Sur iPad, installer l'application sur l'écran d'accueil protège les données d
 ## Modifier l'application
 
 1. Ne pas changer la clé `mon-classeur-prof-v1` ni le format des données sans prévoir une migration.
-2. Après chaque modification, augmenter `CACHE` dans `sw.js`, sinon les appareils garderont l'ancienne version.
+2. Après chaque modification, augmenter `CACHE` dans `sw.js`, pour rafraîchir le cache hors ligne de tous les appareils.
 3. Pour tester en local : `python3 -m http.server`, puis ouvrir http://localhost:8000.
