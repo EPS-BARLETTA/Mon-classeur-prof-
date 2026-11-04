@@ -267,7 +267,45 @@ body{background:#f6f6f2;color:#263342}
 .apsa-option:has(input:checked){background:#eff7ff}.modal{max-height:90vh;overflow-y:auto}
 .competency-quickbar{position:sticky;top:0;z-index:12;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:10px 14px;margin-bottom:15px;border:1px solid #d7e3ee;border-radius:12px;background:#f6faff;box-shadow:0 4px 12px #14283a12;color:#193f68;font-weight:750}.competency-actions{display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center}.competency-actions .btn{font-size:12px;white-space:normal;padding:8px 11px}.competency-title{flex-wrap:wrap}@media(max-width:800px){.competency-quickbar{position:relative}.competency-actions{width:100%}}
 .trimester-board{display:grid;gap:18px;margin:14px 0 28px}.trimester-section{border:1px solid #dbe5f0;background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 3px 12px #1b375a0b}.trimester-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px 23px;border-bottom:1px solid #e5edf6;background:#f9fbfe}.trimester-section-head h2{font-size:22px;margin:4px 0 5px;color:#1d3d60}.trimester-section-head p{margin:0;color:#788aa0;font-size:13px}.trimester-eyebrow{font-size:10px;letter-spacing:.15em;font-weight:850;color:#4d7aaf}.trimester-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:15px;padding:18px}.trimester-tile{box-shadow:none!important;border:1px solid #dce6f2!important;border-radius:14px!important;min-height:0!important;padding:18px!important}.trimester-tile h3{font-size:18px!important;margin:9px 0!important}.trimester-empty{padding:22px;color:#8995a4;font-size:14px}.legacy-folders{margin:20px 0;padding:18px;border:1px solid #e1e7f0;border-radius:15px;background:white}.legacy-folders summary{color:#496784;cursor:pointer;font-weight:700;margin-bottom:8px}.competency-quickbar{position:relative!important;box-shadow:none!important;padding:8px 12px!important;background:transparent!important;border:0!important;border-bottom:1px solid #e3e9f1!important;border-radius:0!important;color:#657c91!important;font-size:13px!important}.competency-menu{position:relative;margin-left:auto}.competency-menu>summary{list-style:none;border:1px solid #cbd9e7;border-radius:9px;padding:8px 12px;cursor:pointer;color:#275780;font-weight:750;background:white}.competency-menu>summary::-webkit-details-marker{display:none}.competency-menu-items{position:absolute;right:0;top:100%;min-width:250px;z-index:40;background:white;border:1px solid #d5e2ee;border-radius:12px;padding:10px;box-shadow:0 12px 35px #1b385a24;display:grid;gap:8px}.competency-menu-items button{width:100%;text-align:left}.competency-title .competency-menu>summary{font-size:12px;padding:6px 9px}
-.evaluation-intro{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:18px 0 14px;padding:15px 18px;background:white;border:1px solid #dce6ef;border-radius:13px;font-size:14px;color:#546e89}.evaluation-top-actions{gap:8px}.evaluation-top-actions .btn.primary{background:#1d517c!important;border-color:#1d517c!important}.evaluation-top-actions .btn{box-shadow:none!important}.evaluation-intro .competency-menu>summary{background:#f0f6fb}</style></head><body><div id="app"></div><input id="import" type="file" accept=".json,application/json" hidden><input id="csv-import" type="file" accept=".csv,text/csv,text/plain" hidden><script>
+.evaluation-intro{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:18px 0 14px;padding:15px 18px;background:white;border:1px solid #dce6ef;border-radius:13px;font-size:14px;color:#546e89}.evaluation-top-actions{gap:8px}.evaluation-top-actions .btn.primary{background:#1d517c!important;border-color:#1d517c!important}.evaluation-top-actions .btn{box-shadow:none!important}.evaluation-intro .competency-menu>summary{background:#f0f6fb}
+/* Correction iPad paysage : le display:block historique ecrasait la grille. */
+@media(min-width:801px){
+.student-fullscreen{display:grid!important;grid-template-columns:minmax(0,3fr) minmax(0,2fr)!important;gap:16px!important;align-items:stretch!important;min-height:510px}
+.student-fullscreen>.observation-panel,.student-fullscreen>.competency-panel{min-width:0;max-width:none!important;margin:0!important;border-radius:16px}
+.student-fullscreen>.observation-panel{padding:23px!important}
+.student-fullscreen>.observation-panel textarea{min-height:330px!important;height:min(48vh,480px);resize:vertical}
+.student-fullscreen>.competency-panel{padding:19px!important;max-height:72vh!important;overflow:auto}
+.student-fullscreen .competency-row{grid-template-columns:minmax(0,1fr);gap:8px}
+.student-fullscreen .competency-levels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.student-fullscreen .competency-level{width:100%;min-width:0}
+.student-fullscreen .competency-title{align-items:flex-start}
+}
+@media(max-width:800px){.student-fullscreen{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px}}
+.trimester-workspace{border:1px solid #dce5ef;border-radius:16px;background:#fff;overflow:visible;box-shadow:0 5px 18px #16395a0b;margin-top:12px}
+.trimester-tabs{display:flex;align-items:stretch;gap:5px;padding:7px;background:#eef3f8;border-radius:15px 15px 0 0;flex-wrap:wrap}
+.trimester-tab{appearance:none;display:flex;align-items:center;justify-content:center;gap:12px;flex:1;min-width:140px;border:0;border-radius:10px;background:transparent;padding:14px 13px;color:#526b86;font-weight:750;font-size:14px;cursor:pointer}
+.trimester-tab b{background:#e0e8f2;color:#526b86;padding:3px 8px;border-radius:15px;font-size:12px}
+.trimester-tab.active{background:white;color:#14395f;box-shadow:0 2px 8px #16395a17}
+.trimester-tab.active b{background:#dbeaff;color:#205998}
+.trimester-active{padding:24px}
+.trimester-active-header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:17px}
+.trimester-active-header h2{font-size:25px;color:#17385c;margin:4px 0}
+.trimester-active-header p{margin:0;color:#8191a3;font-size:13px}
+.trimester-active-header .btn.primary{background:#245780!important;border-color:#245780!important;box-shadow:none!important}
+.trimester-list{display:grid;gap:10px}
+.trimester-evaluation{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:17px 19px;border:1px solid #e1e8f0;border-radius:12px;background:#fff}
+.trimester-evaluation-main{min-width:0;flex:1}.trimester-evaluation-main h3{font-size:19px;margin:5px 0;color:#1b3959}
+.trimester-evaluation-main p{margin:0;color:#7890a4;font-size:13px}.trimester-evaluation-main .class-kicker{font-size:10px}
+.trimester-evaluation-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.trimester-evaluation-actions .btn{padding:9px 14px!important;box-shadow:none!important;font-size:13px!important}
+.trimester-evaluation-actions .btn.primary{background:#23577f!important;border-color:#23577f!important}
+.trimester-evaluation-more{position:relative}.trimester-evaluation-more>summary{display:grid;place-items:center;cursor:pointer;list-style:none;width:38px;height:38px;border:1px solid #d6e2ed;border-radius:9px;font-weight:800;font-size:19px}
+.trimester-evaluation-more>summary::-webkit-details-marker{display:none}
+.trimester-evaluation-popup{position:absolute;right:0;top:calc(100% + 5px);z-index:30;background:white;min-width:240px;border:1px solid #d7e2ef;border-radius:12px;box-shadow:0 12px 30px #19395825;padding:9px;display:grid;gap:5px}
+.trimester-evaluation-popup .btn{text-align:left;white-space:normal}
+.trimester-empty{display:flex;flex-direction:column;gap:5px;padding:32px 18px;text-align:center;color:#8b9bad}.trimester-empty strong{color:#5b7894}
+@media(max-width:620px){.trimester-active{padding:14px}.trimester-evaluation{align-items:flex-start;flex-direction:column}.trimester-evaluation-actions{width:100%}.trimester-tab{min-width:110px}.trimester-evaluation-actions .btn{flex:1}}
+</style></head><body><div id="app"></div><input id="import" type="file" accept=".json,application/json" hidden><input id="csv-import" type="file" accept=".csv,text/csv,text/plain" hidden><script>
 (function(){
 "use strict";
 const KEY="mon-classeur-prof-v1";
@@ -276,6 +314,7 @@ const initial=()=>({version:1,year:"2026–2027",classes:[]});
 let data;try{data=JSON.parse(localStorage.getItem(KEY))||initial()}catch{data=initial()}
 if(!Array.isArray(data.classes))data=initial();
 let view={page:"home",classId:null,folderId:null,tableId:null};
+let activeTrimester="T1";
 let drawing=null;let terrainSelection=new Set();let observationGroupId=null;let observationStudentId=null;const groupColors=["#2563eb","#ef4444","#16a34a","#eab308","#9333ea","#f97316","#0f766e","#db2777"];const validGroupColor=color=>/^#[0-9a-fA-F]{6}$/.test(color);const nextGroupName=t=>{let n=1;while((t.groups||[]).some(g=>g.name==="Groupe "+n))n++;return "Groupe "+n};
 const $=id=>document.getElementById(id);
 const sexClass=s=>s==="M"?"male":s==="F"?"female":"unknown";
@@ -291,10 +330,11 @@ const btn=(label,act,kind="")=>'<button class="btn '+kind+'" data-action="'+act+
 const trimesterLabels={"T1":"1er trimestre","T2":"2e trimestre","T3":"3e trimestre"};
 function trimesterOptions(chosen){return '<label class="field">Trimestre<select id="ftrimester">'+Object.entries(trimesterLabels).map(([key,label])=>'<option value="'+key+'"'+(chosen===key?' selected':'')+'>'+label+'</option>').join("")+'<option value=""'+(!chosen?' selected':'')+'>Non classé</option></select></label>'}
 function trimesterBoard(c){
- return '<div class="trimester-board">'+Object.entries(trimesterLabels).map(([key,label])=>{
- let tables=c.tables.filter(t=>(t.trimester||"")===key);
- return '<section class="trimester-section"><div class="trimester-section-head"><div><span class="trimester-eyebrow">PÉRIODE SCOLAIRE</span><h2>'+label+'</h2><p>'+tables.length+' évaluation(s)</p></div>'+btn("+ Évaluation","new-trimester:"+key,"small")+'</div>'+(tables.length?'<div class="trimester-cards">'+tables.map(tableCard).join("")+'</div>':'<div class="trimester-empty">Aucune évaluation pour ce trimestre.</div>')+'</section>'
- }).join("")+(c.tables.some(t=>!t.trimester)?'<section class="trimester-section"><div class="trimester-section-head"><div><h2>À classer</h2><p>Évaluations existantes sans trimestre défini</p></div></div><div class="trimester-cards">'+c.tables.filter(t=>!t.trimester).map(tableCard).join("")+'</div></section>':'')+'</div>';
+ const key=activeTrimester==="unclassified"?"":activeTrimester;
+ const current=c.tables.filter(t=>(t.trimester||"")===key);
+ const tabs=Object.entries(trimesterLabels).map(([id,label])=>'<button type="button" class="trimester-tab'+(activeTrimester===id?' active':'')+'" data-action="select-trimester:'+id+'" aria-pressed="'+(activeTrimester===id)+'"><span>'+label+'</span><b>'+c.tables.filter(t=>t.trimester===id).length+'</b></button>').join("");
+ const extra=c.tables.some(t=>!t.trimester)?'<button type="button" class="trimester-tab'+(activeTrimester==="unclassified"?' active':'')+'" data-action="select-trimester:unclassified" aria-pressed="'+(activeTrimester==="unclassified")+'"><span>À classer</span><b>'+c.tables.filter(t=>!t.trimester).length+'</b></button>':"";
+ return '<section class="trimester-workspace"><div class="trimester-tabs" role="group" aria-label="Choisir un trimestre">'+tabs+extra+'</div><div class="trimester-active"><div class="trimester-active-header"><div><div class="trimester-eyebrow">ÉVALUATIONS DE LA CLASSE</div><h2>'+ (activeTrimester==="unclassified"?"À classer":trimesterLabels[activeTrimester])+'</h2><p>'+current.length+' évaluation(s) dans cette période</p></div>'+btn("+ Nouvelle évaluation","new-trimester:"+(activeTrimester==="unclassified"?"":activeTrimester),"primary small")+'</div>'+(current.length?'<div class="trimester-list">'+current.map(tableCard).join("")+'</div>':'<div class="trimester-empty"><strong>Aucune évaluation ici</strong><span>Utilise « Nouvelle évaluation » pour commencer.</span></div>')+'</div></section>';
 }
 const root=$("app");
 function competencyActions(){return '<details class="competency-menu"><summary>＋ Compétences</summary><div class="competency-menu-items">'+btn("Ajouter depuis le catalogue APSA","catalog-apsa","small")+btn("Créer une compétence personnelle","add-observable","small")+'</div></details>'}
@@ -317,7 +357,7 @@ if(archived.length)content+='<div class="classes-section-title classes-archive-t
 if(view.page==="class"&&cls()){
 let c=cls();content='<div class="breadcrumb">'+btn("Mes classes","classes","small")+' / '+esc(c.name)+'</div><section class="class-hero"><div><div class="class-kicker">ESPACE DE CLASSE</div><h1>'+esc(c.name)+'</h1><p>'+esc(c.description||"Organisation et suivi des apprentissages")+'</p></div><div class="class-metrics"><div><strong>'+c.students.length+'</strong><span>Élèves</span></div><div><strong>'+c.tables.length+'</strong><span>Activités</span></div><div><strong>'+c.folders.length+'</strong><span>Dossiers</span></div></div></section><div class="class-controls">'+btn("+ Nouvelle évaluation","quick-activity","primary")+btn("Liste des élèves","students")+btn("Personnaliser","edit-class:"+c.id)+btn("Stockage","storage")+'</div>';
 if(!c.students.length)content+='<div class="panel"><h2>Ajouter les élèves</h2><p class="muted">Importe un CSV ou colle ta liste pour commencer.</p><div class="toolbar">'+btn("Importer un CSV","import-csv","primary")+btn("Coller une liste","paste-students")+'</div></div>';
-content+='<div class="class-section"><h2>Mes évaluations</h2><span class="muted">'+c.tables.length+' activité(s) · classement par trimestre</span></div>'+trimesterBoard(c);
+content+='<div class="class-section"><h2>Mes évaluations</h2><span class="muted">'+c.tables.length+' activité(s) sur l’année</span></div>'+trimesterBoard(c);
 if(c.folders.length)content+='<details class="legacy-folders"><summary>Dossiers personnels ('+c.folders.length+')</summary><div class="cards">'+c.folders.map(f=>'<article class="card class-tile"><h3>'+esc(f.name)+'</h3><div class="muted">'+c.tables.filter(t=>t.folderId===f.id).length+' activités</div><div class="class-tile-main">'+btn("Ouvrir","open-folder:"+f.id,"small")+'</div><details class="class-tile-menu"><summary>Gérer</summary>'+btn("Renommer","rename-folder:"+f.id,"small")+btn("Supprimer","delete-folder:"+f.id,"danger small")+'</details></article>').join("")+'</div></details>';
 if(!c.folders.length&&!c.tables.length)content+='<div class="empty">Crée ta première activité pour commencer les évaluations.</div>';
 }
@@ -361,7 +401,9 @@ content+='<div class="heading" style="margin-top:22px"><h2>Équipes et cordées<
 }
 root.innerHTML='<div class="app"><header class="top"><div class="brand">▣ Mon Classeur Prof</div><nav>'+btn("Mes classes","classes","ghost small")+'<details class="nav-more"><summary>Options ⋯</summary><div class="nav-more-menu">'+btn("Accueil","home","small")+btn("Sauvegarde JSON","export-json","small")+btn("Restaurer","import-json","small")+'</div></details></nav><span class="status" id="status">Enregistré sur cet iPad</span></header><main class="wrap">'+(tab()&&["table","terrain","observation","observation-group","observation-individual","observation-student"].includes(view.page)?'<div class="competency-quickbar"><span>'+esc(tab().name)+'</span>'+competencyActions()+'</div>':"")+content+'</main></div><div id="modalhost"></div>';if(view.page==="observation-student")setupInlineInk();
 }
-function tableCard(t){return '<article class="card class-tile trimester-tile"><span class="class-kicker">ÉVALUATION EPS</span><h3>'+esc(t.name)+'</h3><div class="muted">'+t.observables.length+' observable(s) · '+(t.groups||[]).length+' groupe(s)</div><div class="class-tile-main">'+btn("Ouvrir le terrain","open-table:"+t.id,"primary")+btn("Compétences","setup-evaluation:"+t.id,"small")+'</div><details class="class-tile-menu"><summary>Gérer</summary><div class="actions">'+btn("Changer de trimestre / ranger","edit-table:"+t.id,"small")+btn("Archiver HTML","export-table:"+t.id,"small")+btn("Dupliquer","duplicate-table:"+t.id,"small")+btn("Supprimer","delete-table:"+t.id,"danger small")+'</div></details></article>'}
+function tableCard(t){
+ return '<article class="trimester-evaluation"><div class="trimester-evaluation-main"><span class="class-kicker">APSA · '+esc(t.trimester&&trimesterLabels[t.trimester]||"Non classée")+'</span><h3>'+esc(t.name)+'</h3><p>'+t.observables.length+' compétence(s) · '+(t.groups||[]).length+' groupe(s)</p></div><div class="trimester-evaluation-actions">'+btn("Ouvrir","open-table:"+t.id,"primary small")+btn("Compétences","setup-evaluation:"+t.id,"small")+'<details class="trimester-evaluation-more"><summary aria-label="Plus d’options">⋯</summary><div class="trimester-evaluation-popup">'+btn("Changer de trimestre / renommer","edit-table:"+t.id,"small")+btn("Archiver HTML","export-table:"+t.id,"small")+btn("Dupliquer","duplicate-table:"+t.id,"small")+btn("Supprimer","delete-table:"+t.id,"danger small")+'</div></details></div></article>';
+}
 function modal(title,body,onSave){$("modalhost").innerHTML='<div class="modalbg"><div class="modal"><h2>'+esc(title)+'</h2><div>'+body+'</div><footer>'+btn("Annuler","close-modal")+btn("Enregistrer","submit-modal","primary")+'</footer></div></div>';window._modalSave=onSave}
 function close(){ $("modalhost").innerHTML="";window._modalSave=null;drawing=null}
 function field(label,id,value="",type="text"){return '<label class="field">'+esc(label)+'<input id="'+id+'" type="'+type+'" value="'+esc(value)+'"></label>'}
@@ -492,7 +534,8 @@ document.addEventListener("change",e=>{if(e.target.id==="apsa-select"){let el=$(
 document.addEventListener("click",e=>{
 let el=e.target.closest("[data-action]");if(!el)return;let [act,...args]=el.dataset.action.split(":");let id=args[0],c=cls();
 if(act==="home"||act==="classes"){view={page:act,classId:null,folderId:null,tableId:null};render()}
-if(act==="open-class"){view={page:"class",classId:id,folderId:null,tableId:null};render()}
+if(act==="open-class"){view={page:"class",classId:id,folderId:null,tableId:null};activeTrimester="T1";render()}
+if(act==="select-trimester"){activeTrimester=id;render();return}
 if(act==="open-folder"){view.page="folder";view.folderId=id;view.tableId=null;render()}
 if(act==="setup-evaluation"){view.tableId=id;view.page="table";render()}
 if(act==="open-table"){view.page="terrain";view.tableId=id;terrainSelection.clear();render()}
