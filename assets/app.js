@@ -232,12 +232,20 @@ function installNotice(){
  if(hidden||!isIOS()||isStandalone())return "";
  return '<div class="notice"><p>Sur iPad, Safari peut effacer les données d’un site peu visité. Installe le classeur sur l’écran d’accueil pour les protéger.</p><div class="row">'+btn("Voir comment","install-info","small primary")+btn("Masquer","dismiss-install","small quiet")+'</div></div>';
 }
+/* Une couleur par espace : le prof sait où il est sans lire. */
+function accentFor(page){
+ if(page==="class")return {T1:"blue",T2:"green",T3:"orange"}[activeTrimester]||"slate";
+ if(page==="terrain"||page==="students")return "green";
+ if(page==="table"||page==="storage")return "purple";
+ if(page.startsWith("observation"))return "orange";
+ return "blue";
+}
 function render(){
  const page=pages[view.page]&&(!["class","students"].includes(view.page)||cls())&&(!["setup","terrain","observation","observation-group","observation-individual","observation-student","table"].includes(view.page)||tab())?view.page:"classes";
  view.page=page;
  const open=[...document.querySelectorAll("details[data-keep][open]")].map(d=>d.dataset.keep);
  const pageKey=page+view.classId+view.tableId+observationStudentId+observationGroupId,y=scrollY;
- $("app").innerHTML='<div class="app"><header class="topbar"><button type="button" class="brand" data-action="home"><img src="assets/icon.svg" alt=""><span>Mon Classeur Prof</span></button><div class="topbar-right"><span class="status" id="status"></span><details class="menu"><summary class="btn small">Options</summary><div class="menu-list">'+btn("Accueil","home","small")+btn("Faire une sauvegarde","export-json","small")+btn("Restaurer une sauvegarde","import-json","small")+btn("Stockage","storage","small")+btn("Installer sur l’appareil","install-info","small")+btn("Confidentialité","privacy-info","small")+'</div></details></div></header><main class="wrap">'+pages[page]()+'</main></div>';
+ $("app").innerHTML='<div class="app"><header class="topbar"><button type="button" class="brand" data-action="home"><img src="assets/icon.svg" alt=""><span>Mon Classeur Prof</span></button><div class="topbar-right"><span class="status" id="status"></span><details class="menu"><summary class="btn small">Options</summary><div class="menu-list">'+btn("Accueil","home","small")+btn("Faire une sauvegarde","export-json","small")+btn("Restaurer une sauvegarde","import-json","small")+btn("Stockage","storage","small")+btn("Installer sur l’appareil","install-info","small")+btn("Confidentialité","privacy-info","small")+'</div></details></div></header><main class="wrap accent-'+accentFor(page)+'">'+pages[page]()+'</main></div>';
  showStatus();
  document.querySelectorAll("details[data-keep]").forEach(d=>{if(open.includes(d.dataset.keep))d.open=true});
  if(pageKey!==lastPageKey){scrollTo(0,0);lastPageKey=pageKey}else scrollTo(0,y);

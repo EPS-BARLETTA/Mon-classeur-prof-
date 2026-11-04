@@ -1,6 +1,6 @@
 /* Fonctionnement hors ligne : les fichiers sont servis depuis ce cache versionné.
    À chaque modification de l'application, augmenter CACHE pour que les appareils se mettent à jour. */
-const CACHE = "classeur-v4";
+const CACHE = "classeur-v5";
 const FILES = [
   "./", "index.html", "manifest.webmanifest",
   "assets/app.css", "assets/app.js", "assets/icon.svg", "assets/icon-192.png", "assets/icon-512.png",
