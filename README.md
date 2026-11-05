@@ -15,6 +15,7 @@ Sur iPad, installer l'application sur l'écran d'accueil protège les données d
 - `index.html` : page d'accueil de l'application
 - `assets/app.js` : logique et écrans
 - `assets/app.css` : apparence
+- `assets/referentiel.js` : capacités des fiches ressources Éduscol (collège 2009, lycée 2011)
 - `sw.js` : fonctionnement hors ligne
 - `manifest.webmanifest` : installation sur l'écran d'accueil
 

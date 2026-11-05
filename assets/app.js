@@ -5,7 +5,7 @@
 "use strict";
 const KEY="mon-classeur-prof-v1";
 const BACKUP_REMINDER_DAYS=14;
-const APP_VERSION=9;
+const APP_VERSION=10;
 const uid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
 const initial=()=>({version:1,year:"2026–2027",classes:[]});
 const $=id=>document.getElementById(id);
@@ -283,16 +283,27 @@ function render(){
 /* ---------- Catalogue APSA et critères ---------- */
 /* Catalogue pédagogique : exemples modifiables, pas des citations de textes officiels. */
 const APSA_CATALOG={"Demi-fond":["Réguler son allure de course","Construire et respecter un projet de performance","Analyser ses temps et ajuster son effort","Tenir le rôle de chronométreur ou d’observateur"],"Escalade":["Choisir une voie adaptée à ses ressources","Utiliser ses appuis et placements pour progresser","Gérer sa sécurité et celle de son partenaire","Assurer et communiquer avec son partenaire"],"Natation":["Coordonner respiration et propulsion","Adapter son allure à la distance","Optimiser départ, virages et coulées","Observer et conseiller un partenaire"],"Volley-ball":["Se rendre disponible pour recevoir","Assurer la continuité du jeu","Construire une attaque pertinente","Communiquer avec ses partenaires"],"Badminton":["Varier trajectoires et zones visées","Se replacer après la frappe","Construire et conclure le point","Arbitrer une rencontre"],"Tennis de table":["Maintenir un échange régulier","Varier placements et trajectoires","Se placer et se replacer","Construire le point et arbitrer"],"Football":["Conserver et faire progresser le ballon","Se démarquer et proposer une solution","Défendre et récupérer le ballon","Coopérer dans un projet de jeu"],"Basket-ball":["Progresser collectivement vers le panier","Se démarquer pour recevoir","Choisir un tir favorable","Se replacer et défendre"],"Handball":["Faire progresser collectivement le ballon","Se démarquer et créer un espace","Tirer en position favorable","Se replacer en défense"],"Ultimate":["Se démarquer pour recevoir le disque","Faire progresser le disque par la passe","Défendre sans contact","Respecter l’esprit du jeu et l’auto-arbitrage"],"Pickleball":["Assurer la continuité de l’échange","Varier direction et profondeur des frappes","Se placer efficacement en double","Communiquer avec son partenaire"],"Danse":["Mobiliser le corps de façon expressive","Organiser une phrase chorégraphique","Varier espace, temps et énergie","Interpréter une composition collective"],"Musculation":["Réaliser les exercices en sécurité","Adapter charge et répétitions à un objectif","Contrôler posture et amplitude","Suivre et analyser ses progrès"],"Gymnastique":["Réaliser des éléments maîtrisés","Enchaîner les actions avec fluidité","Contrôler équilibre et réception","Observer et sécuriser un partenaire"],"Course d’orientation":["Lire la carte et choisir un itinéraire","Se repérer sur le terrain","Adapter sa progression","Respecter les consignes de sécurité"],"Sprint / relais":["Accélérer puis maintenir sa vitesse","Optimiser la transmission du témoin","Respecter les zones de transmission","Coopérer dans un projet de relais"]};
-const APSA_CA=[
- ["CA1 · Performance mesurée",["Demi-fond","Sprint / relais","Natation"]],
- ["CA2 · Milieux variés",["Escalade","Course d’orientation"]],
- ["CA3 · Prestation artistique ou acrobatique",["Danse","Gymnastique"]],
- ["CA4 · Affrontement",["Volley-ball","Badminton","Tennis de table","Pickleball","Football","Basket-ball","Handball","Ultimate"]],
- ["CA5 · Développement de soi",["Musculation"]]
-];
+/* Les fiches ressources sont dans assets/referentiel.js. Ce catalogue ne sert qu'aux activités qu'elles ne couvrent pas. */
+const REF=window.EPS_REFERENTIEL||{};
+const CP_LABELS={1:"CP1 · Performance mesurée",2:"CP2 · Milieux variés",3:"CP3 · Prestation artistique ou acrobatique",4:"CP4 · Affrontement",5:"CP5 · Développement de soi"};
+const OTHER_APSA={N1:["Musculation","Ultimate","Pickleball"],N2:["Musculation","Ultimate","Pickleball"],N3:["Ultimate","Pickleball"],N4:["Ultimate","Pickleball"]};
+const OFFICIAL_DEGREES=["Ne réalise pas encore cet attendu, même accompagné.","Réalise cet attendu avec aide ou de façon irrégulière.","Réalise cet attendu seul et de façon régulière.","Réalise cet attendu avec aisance et sait l’adapter à de nouvelles situations."];
+let lastCatalogLevel=null;
 function apsaKey(x){return String(x||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/ +/g," ").trim()}
-function apsaDefault(t){const name=apsaKey(t?.name),keys=Object.keys(APSA_CATALOG),ix=keys.findIndex(k=>name.includes(apsaKey(k))||(apsaKey(k).includes(name)&&name.length>3));return ix<0?0:ix}
-const apsaOptions=k=>'<div class="apsa-options">'+(APSA_CATALOG[k]||[]).map((name,i)=>'<label class="check"><input type="checkbox" class="apsa-check" value="'+i+'"><span>'+esc(name)+'</span></label>').join("")+'</div>';
+function apsaChoice(level,name,fallback){
+ const keys=[...Object.keys(REF[level]||{}),...(OTHER_APSA[level]||[])],match=v=>{const k=apsaKey(v);return k&&keys.find(x=>{const y=apsaKey(x);return k===y||k.includes(y)||(y.includes(k)&&k.length>3)})};
+ return match(name)||match(fallback)||keys[0];
+}
+function apsaSelectOptions(level,chosen){
+ const ref=REF[level]||{},option=k=>'<option value="'+esc(k)+'"'+(k===chosen?" selected":"")+'>'+esc(k)+'</option>';
+ return Object.entries(CP_LABELS).map(([cp,label])=>{const items=Object.keys(ref).filter(k=>ref[k].cp===Number(cp));return items.length?'<optgroup label="'+esc(label)+'">'+items.map(option).join("")+'</optgroup>':""}).join("")+'<optgroup label="Hors fiches ressources">'+(OTHER_APSA[level]||[]).map(option).join("")+'</optgroup>';
+}
+const catalogItems=(level,apsa)=>{const f=REF[level]?.[apsa];return f?[...f.p,...f.r]:APSA_CATALOG[apsa]||[]};
+function apsaOptions(level,apsa){
+ const f=REF[level]?.[apsa],check=(name,i)=>'<label class="check"><input type="checkbox" class="apsa-check" value="'+i+'"><span>'+esc(name)+'</span></label>';
+ if(!f)return '<p class="muted small-text">Activité absente des fiches ressources : compétences proposées par le classeur, avec les mêmes critères pour chaque niveau.</p><div class="apsa-options">'+(APSA_CATALOG[apsa]||[]).map(check).join("")+'</div>';
+ return (f.a?'<details class="attendue" data-keep="attendue" open><summary>Compétence attendue</summary><p>'+esc(f.a)+'</p></details>':"")+'<div class="apsa-options"><h3>Pratiquant</h3>'+f.p.map(check).join("")+(f.r.length?'<h3>Autres rôles et aide aux apprentissages</h3>'+f.r.map((n,i)=>check(n,f.p.length+i)).join(""):"")+'</div><p class="criteria-note">Capacités issues des fiches ressources Éduscol.</p>';
+}
 
 /* Niveau du référentiel (N1 à N4) à ne pas confondre avec le degré de maîtrise évalué (1 à 4). */
 function isCollegeClass(){return /^(?:6|5|4|3)(?![0-9])/i.test(String(cls()?.name||"").trim())}
@@ -305,15 +316,16 @@ function referenceSelect(selected,id){
 function resolvedReference(o){const levels=referenceLevels();return levels.includes(o?.refLevel)?o.refLevel:levels[0]}
 function openApsaCatalog(){
  const t=tab();if(!t)return;
- const keys=Object.keys(APSA_CATALOG),ix=apsaDefault(t);
- const options=APSA_CA.map(([label,items])=>'<optgroup label="'+esc(label)+'">'+items.map(k=>'<option value="'+keys.indexOf(k)+'"'+(keys.indexOf(k)===ix?" selected":"")+'>'+esc(k)+'</option>').join("")+'</optgroup>').join("");
- modal("Catalogue de compétences",'<label class="field">APSA<select id="apsa-select">'+options+'</select></label>'+referenceSelect(null,"apsa-ref-level")+'<label class="field">Évaluation<select id="apsa-scope"><option value="individual">Par élève</option><option value="collective">Par groupe</option></select></label><div id="apsa-list">'+apsaOptions(keys[ix])+'</div>',()=>{
-  const key=keys[Number($("apsa-select")?.value)],names=APSA_CATALOG[key]||[],picked=[...document.querySelectorAll(".apsa-check:checked")];
+ const levels=referenceLevels(),level=levels.includes(lastCatalogLevel)?lastCatalogLevel:levels[0],apsa=apsaChoice(level,t.name,t.observables[0]?.apsa);
+ modal("Catalogue de compétences",referenceSelect(level,"apsa-ref-level")+'<label class="field">APSA<select id="apsa-select">'+apsaSelectOptions(level,apsa)+'</select></label><label class="field">Évaluation<select id="apsa-scope"><option value="individual">Par élève</option><option value="collective">Par groupe</option></select></label><div id="apsa-list">'+apsaOptions(level,apsa)+'</div>',()=>{
+  const key=input("apsa-select"),refLevel=input("apsa-ref-level"),official=!!REF[refLevel]?.[key],names=catalogItems(refLevel,key),picked=[...document.querySelectorAll(".apsa-check:checked")];
   if(!picked.length){toast("Sélectionne au moins une compétence.");return}
-  const scope=input("apsa-scope")==="collective"?"collective":"individual",refLevel=input("apsa-ref-level");let added=0;
-  picked.forEach(check=>{const name=names[Number(check.value)];if(!name||t.observables.some(o=>apsaKey(o.name)===apsaKey(name)&&observableScope(o)===scope))return;t.observables.push({id:uid(),name,scope,descriptors:expectedDescriptors(name,key,refLevel),apsa:key,refLevel});added++});
+  const scope=input("apsa-scope")==="collective"?"collective":"individual";let added=0;
+  picked.forEach(check=>{const name=names[Number(check.value)];if(!name||t.observables.some(o=>apsaKey(o.name)===apsaKey(name)&&observableScope(o)===scope))return;
+   const descriptors=official?OFFICIAL_DEGREES.map((v,i)=>"Degré "+(i+1)+" — "+v):expectedDescriptors(name,key,refLevel);
+   t.observables.push({id:uid(),name,scope,descriptors,apsa:key,refLevel,...(official?{source:"fiche"}:{})});added++});
   if(!added){toast("Ces compétences sont déjà dans l’évaluation.");return}
-  save();close();render();toast(plural(added,"compétence")+" "+(added>1?"ajoutées":"ajoutée")+".");
+  lastCatalogLevel=refLevel;save();close();render();toast(plural(added,"compétence")+" "+(added>1?"ajoutées":"ajoutée")+".");
  },{saveLabel:"Ajouter"});
 }
 /* Interprétations opérationnelles, modifiables ; aucune citation officielle. */
@@ -365,7 +377,7 @@ const levelTitle=(o,n)=>actualDescriptors(o)[n-1];
 const degreeText=(o,n)=>String(levelTitle(o,n)).replace(new RegExp("^Degré\\s*"+n+"\\s*[—–·:-]\\s*"),"");
 function competencyActions(){return '<div class="row">'+btn("Catalogue APSA","catalog-apsa","primary")+btn("Créer une compétence","add-observable")+'</div>'}
 function criterionDetails(o,target){
- return '<details class="criteria" data-keep="crit:'+esc(target)+':'+esc(o.id)+'"><summary>Voir les critères</summary>'+[1,2,3,4].map(n=>'<div class="criterion c'+n+'"><b>'+n+'</b><span>'+esc(degreeText(o,n))+'</span></div>').join("")+'<p class="criteria-note">Repères pédagogiques inspirés des anciens programmes EPS, modifiables et non officiels.</p></details>';
+ return '<details class="criteria" data-keep="crit:'+esc(target)+':'+esc(o.id)+'"><summary>Voir les critères</summary>'+[1,2,3,4].map(n=>'<div class="criterion c'+n+'"><b>'+n+'</b><span>'+esc(degreeText(o,n))+'</span></div>').join("")+'<p class="criteria-note">'+(o.source==="fiche"?"Compétence issue des fiches ressources Éduscol. Échelle de degrés commune, modifiable.":"Repères pédagogiques modifiables et non officiels.")+'</p></details>';
 }
 function competencyPanel(t,values,scope,target,compact){
  const items=t.observables.filter(o=>observableScope(o)===scope),title=scope==="collective"?"Compétences du groupe":"Compétences";
@@ -537,7 +549,11 @@ document.addEventListener("input",e=>{
 document.addEventListener("change",e=>{
  const d=e.target.dataset;
  if(d.observationNote){const n=parseNote(e.target.value);if(e.target.value!==""&&(n===null||n<0||n>20)){e.target.value="";updateResult(d.observationNote,r=>{r.note=""});toast("La note doit être comprise entre 0 et 20.")}return}
- if(e.target.id==="apsa-select"){const el=$("apsa-list");if(el)el.innerHTML=apsaOptions(Object.keys(APSA_CATALOG)[Number(e.target.value)]);return}
+ if(e.target.id==="apsa-ref-level"||e.target.id==="apsa-select"){
+  const level=input("apsa-ref-level"),sel=$("apsa-select");
+  if(e.target.id==="apsa-ref-level"){const apsa=apsaChoice(level,sel.value);sel.innerHTML=apsaSelectOptions(level,apsa);sel.value=apsa}
+  $("apsa-list").innerHTML=apsaOptions(level,sel.value);return
+ }
  if(e.target.id==="custom-group-color")window._customColorPicked=true;
 });
 document.addEventListener("keydown",e=>{

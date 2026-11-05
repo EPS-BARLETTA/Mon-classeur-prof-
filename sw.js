@@ -1,9 +1,9 @@
 /* Fonctionnement hors ligne : les fichiers sont servis depuis ce cache versionné.
    À chaque modification de l'application, augmenter CACHE pour que les appareils se mettent à jour. */
-const CACHE = "classeur-v9";
+const CACHE = "classeur-v10";
 const FILES = [
   "./", "index.html", "manifest.webmanifest",
-  "assets/app.css", "assets/app.js", "assets/icon.svg", "assets/icon-192.png", "assets/icon-512.png",
+  "assets/app.css", "assets/referentiel.js", "assets/app.js", "assets/icon.svg", "assets/icon-192.png", "assets/icon-512.png",
   "assets/apple-touch-icon.png"
 ];
 
