@@ -5,7 +5,7 @@
 "use strict";
 const KEY="mon-classeur-prof-v1";
 const BACKUP_REMINDER_DAYS=14;
-const APP_VERSION=10;
+const APP_VERSION=11;
 const uid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
 const initial=()=>({version:1,year:"2026–2027",classes:[]});
 const $=id=>document.getElementById(id);
@@ -113,11 +113,19 @@ home(){
 },
 classes(){
  const active=data.classes.filter(c=>!c.archived),archived=data.classes.filter(c=>c.archived);
- const card=c=>'<article class="class-card'+(c.archived?" archived":"")+'"><button type="button" class="class-open" data-action="open-class:'+esc(c.id)+'"><span class="class-name">'+esc(c.name)+'</span><span class="class-meta">'+plural(c.students.length,"élève")+', '+plural(c.tables.length,"évaluation")+'</span></button><div class="class-foot">'+menu("Options de "+c.name,btn("Renommer","edit-class:"+c.id,"small")+btn(c.archived?"Réactiver":"Archiver la classe","archive-class:"+c.id,"small")+btn("Supprimer la classe","delete-class:"+c.id,"small danger"))+'</div></article>';
+ const card=c=>{
+  const list=classEvals(c),rest=c.tables.length-list.length;
+  return '<article class="class-card'+(c.archived?" archived":"")+'"><button type="button" class="class-open" data-action="open-class:'+esc(c.id)+'"><span class="class-name">'+esc(c.name)+'</span><span class="class-meta">'+(/^(?:6|5|4|3)(?![0-9])/i.test(c.name.trim())?"Collège":"Lycée")+', '+plural(c.students.length,"élève")+'</span></button><div class="class-body">'+
+  (list.length?list.map(t=>evalLink(c,t)).join(""):'<p class="muted small-text">Aucune évaluation pour l’instant.</p>')+
+  (rest>0?'<button type="button" class="class-more" data-action="open-class:'+esc(c.id)+'">'+(rest>1?"Voir les "+rest+" autres":"Voir l’autre évaluation")+'</button>':"")+
+  '</div><div class="class-foot">'+btn("+ Évaluation","quick-eval:"+c.id,"small quiet")+menu("Options de "+c.name,btn("Renommer","edit-class:"+c.id,"small")+btn(c.archived?"Réactiver":"Archiver la classe","archive-class:"+c.id,"small")+btn("Supprimer la classe","delete-class:"+c.id,"small danger"))+'</div></article>';
+ };
  if(!data.classes.length)return installNotice()+'<div class="page-head"><h1>Mes classes</h1></div><div class="empty"><p>Crée ta première classe pour commencer, ou restaure une sauvegarde.</p><div class="row" style="justify-content:center">'+btn("Créer ma première classe","add-class","primary")+btn("Restaurer une sauvegarde","import-json")+'</div></div>';
- return backupNotice()+installNotice()+'<div class="page-head"><div><h1>Mes classes</h1><p class="muted">Année '+esc(data.year)+'</p></div><div class="row">'+btn("Changer l’année","year","quiet small")+btn("+ Nouvelle classe","add-class","primary")+'</div></div>'+
+ const notice=backupNotice();
+ return notice+installNotice()+'<div class="page-head"><div><h1>Mes classes</h1><p class="muted">Année '+esc(data.year)+'</p></div><div class="row">'+btn("Changer l’année","year","quiet small")+btn("+ Nouvelle classe","add-class","primary")+'</div></div>'+resumeBar()+
  (active.length?'<div class="class-grid">'+active.map(card).join("")+'</div>':'<div class="empty"><p>Toutes tes classes sont archivées.</p>'+btn("+ Nouvelle classe","add-class","primary")+'</div>')+
- (archived.length?'<details class="archive-box" data-keep="archives"><summary>Classes archivées ('+archived.length+')</summary><div class="class-grid">'+archived.map(card).join("")+'</div></details>':"");
+ (archived.length?'<details class="archive-box" data-keep="archives"><summary>Classes archivées ('+archived.length+')</summary><div class="class-grid">'+archived.map(card).join("")+'</div></details>':"")+
+ (notice?"":'<div class="home-foot"><span>'+esc(backupAge())+' '+esc(storageLabel(storageBytes()))+' utilisés.</span><div class="row">'+btn("Faire une sauvegarde","export-json","small")+btn("Stockage","storage","small quiet")+'</div></div>');
 },
 class(){
  const c=cls(),key=activeTrimester==="unclassified"?"":activeTrimester,current=c.tables.filter(t=>(t.trimester||"")===key);
@@ -233,6 +241,17 @@ function refreshScores(t){
  document.querySelectorAll("[data-note-auto]").forEach(el=>{el.textContent=autoNote(t,el.dataset.noteAuto)});
 }
 function pointsTotal(t){const max=scored(t).reduce((n,o)=>n+Number(o.points),0);return !max?"Indique des points pour calculer la note.":max===20?"Total : 20 points.":"Total : "+fr(max)+" points, ramenés sur 20 dans la note."}
+const doneCount=(c,t)=>c.students.filter(s=>hasObservation(t,s.id)||t.results[s.id]?.status).length;
+function classEvals(c){const now=currentTrimester(),current=c.tables.filter(t=>t.trimester===now);return [...(current.length?current:c.tables)].slice(-3).reverse()}
+function evalLink(c,t){
+ const done=doneCount(c,t),n=c.students.length,pct=n?Math.round(done/n*100):0;
+ return '<button type="button" class="eval-link" data-action="open-eval:'+esc(c.id)+':'+esc(t.id)+'"><span class="eval-link-top"><b>'+esc(t.name)+'</b><span>'+done+'/'+n+'</span></span><span class="mini-bar"><span style="width:'+pct+'%"></span></span></button>';
+}
+function resumeBar(){
+ const last=data.lastOpened,c=data.classes.find(x=>x.id===last?.classId&&!x.archived),t=c?.tables.find(x=>x.id===last.tableId);
+ if(!t)return "";
+ return '<button type="button" class="resume" data-action="open-eval:'+esc(c.id)+':'+esc(t.id)+'"><span><small>Reprendre</small><b>'+esc(t.name)+', '+esc(c.name)+'</b></span><span class="resume-state">'+doneCount(c,t)+' sur '+c.students.length+' observés ›</span></button>';
+}
 function evalRow(t){
  const c=cls(),seen=Object.keys(t.results).filter(id=>hasObservation(t,id)).length;
  return '<article class="eval-row"><div><h3>'+esc(t.name)+'</h3><p>'+plural(t.observables.length,"compétence")+', '+plural(t.groups.length,"groupe")+', '+seen+'/'+c.students.length+' élèves observés</p></div>'+btn("Ouvrir","open-table:"+t.id,"primary")+menu("Options de "+t.name,btn("Renommer ou changer de trimestre","edit-table:"+t.id,"small")+btn("Réutiliser dans une autre classe","reuse-table:"+t.id,"small")+btn("Dupliquer sans les notes","duplicate-table:"+t.id,"small")+btn("Archiver en HTML","export-table:"+t.id,"small")+btn("Supprimer l’évaluation","delete-table:"+t.id,"small danger"))+'</article>';
@@ -570,7 +589,9 @@ const actions={
  home(){view={page:"home",classId:null,tableId:null};render()},
  "open-class"(id){view={page:"class",classId:id,tableId:null};activeTrimester=currentTrimester();render()},
  "select-trimester"(id){activeTrimester=id;render()},
- "open-table"(id){const t=cls().tables.find(x=>x.id===id);terrainSelection.clear();observationGroupId=null;view.tableId=id;view.page=lastTab[id]||(!t.observables.length?"setup":t.groups.length?"observation":"observation-individual");render()},
+ "open-eval"(cid,id){view={page:"class",classId:cid,tableId:null};activeTrimester=currentTrimester();actions["open-table"](id)},
+ "quick-eval"(cid){view={page:"class",classId:cid,tableId:null};activeTrimester=currentTrimester();actions["new-trimester"](activeTrimester)},
+ "open-table"(id){const t=cls().tables.find(x=>x.id===id);data.lastOpened={classId:view.classId,tableId:id};save();terrainSelection.clear();observationGroupId=null;view.tableId=id;view.page=lastTab[id]||(!t.observables.length?"setup":t.groups.length?"observation":"observation-individual");render()},
  tab(id){terrainSelection.clear();go(id==="observation"&&!tab().groups.length?"observation-individual":id)},
  "observation-start"(){go("observation")},
  "observation-individual-start"(){observationGroupId=null;go("observation-individual")},
