@@ -5,7 +5,7 @@
 "use strict";
 const KEY="mon-classeur-prof-v1";
 const BACKUP_REMINDER_DAYS=14;
-const APP_VERSION=11;
+const APP_VERSION=12;
 const uid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
 const initial=()=>({version:1,year:"2026–2027",classes:[]});
 const $=id=>document.getElementById(id);
@@ -282,7 +282,7 @@ function installNotice(){
 }
 /* Une couleur par espace : le prof sait où il est sans lire. */
 function accentFor(page){
- if(page==="class")return {T1:"blue",T2:"green",T3:"orange"}[activeTrimester]||"slate";
+ if(page==="class")return {T1:"blue",T2:"green",T3:"purple"}[activeTrimester]||"slate";
  if(page==="terrain"||page==="students")return "green";
  if(page==="table"||page==="storage")return "purple";
  if(page.startsWith("observation"))return "orange";
