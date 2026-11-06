@@ -16,11 +16,12 @@ Sur iPad, installer l'application sur l'écran d'accueil protège les données d
 - `assets/app.js` : logique et écrans
 - `assets/app.css` : apparence
 - `assets/referentiel.js` : capacités des fiches ressources Éduscol (collège 2009, lycée 2011)
+- `assets/ccf.js` : épreuves CCF de Terminale (barèmes et repères des fiches certificatives du lycée)
 - `sw.js` : fonctionnement hors ligne
 - `manifest.webmanifest` : installation sur l'écran d'accueil
 
 ## Modifier l'application
 
 1. Ne pas changer la clé `mon-classeur-prof-v1` ni le format des données sans prévoir une migration.
-2. Après chaque modification, augmenter le numéro de version aux trois endroits : `CACHE` dans `sw.js`, `APP_VERSION` dans `assets/app.js`, et `?v=` dans `index.html`.
+2. Après chaque modification, augmenter le numéro de version aux trois endroits : `CACHE` dans `sw.js`, `APP_VERSION` dans `assets/app.js`, et tous les `?v=` dans `index.html`.
 3. Pour tester en local : `python3 -m http.server`, puis ouvrir http://localhost:8000.

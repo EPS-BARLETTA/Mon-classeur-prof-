@@ -5,7 +5,7 @@
 "use strict";
 const KEY="mon-classeur-prof-v1";
 const BACKUP_REMINDER_DAYS=14;
-const APP_VERSION=13;
+const APP_VERSION=14;
 const uid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
 const initial=()=>({version:1,year:"2026–2027",classes:[]});
 const $=id=>document.getElementById(id);
@@ -92,7 +92,7 @@ const menu=(label,items,keep)=>'<details class="menu"'+(keep?' data-keep="'+esc(
 const field=(label,id,value="",type="text",extra="")=>'<label class="field">'+esc(label)+'<input id="'+id+'" type="'+type+'" value="'+esc(value)+'" '+extra+'></label>';
 const input=id=>$(id)?.value.trim()||"";
 const sexTag=s=>s.sex==="F"?'<span class="sex" title="Fille">F</span>':s.sex==="M"?'<span class="sex" title="Garçon">G</span>':"";
-function hasObservation(t,sid){const r=t.results[sid]||{};return !!(r.comment||r.drawing||Object.values(r.levels||{}).some(Boolean)||(r.note!==""&&r.note!=null))}
+function hasObservation(t,sid){const r=t.results[sid]||{};return !!(r.comment||r.drawing||Object.values(r.levels||{}).some(Boolean)||(r.note!==""&&r.note!=null)||(r.ccf&&(Object.values(r.ccf.v||{}).some(x=>String(x??"").trim())||Object.values(r.ccf.d||{}).some(Boolean))))}
 function studentState(t,sid){const r=t.results[sid]||{};if(STATUS[r.status])return '<span class="state '+r.status+'">'+STATUS[r.status]+'</span>';return hasObservation(t,sid)?'<span class="state done">Observé</span>':'<span class="state">À observer</span>'}
 function trimesterOptions(chosen){return '<label class="field">Trimestre<select id="ftrimester">'+Object.entries(trimesterLabels).map(([k,l])=>'<option value="'+k+'"'+(chosen===k?" selected":"")+'>'+l+'</option>').join("")+'<option value=""'+(!chosen?" selected":"")+'>À classer</option></select></label>'}
 
@@ -128,12 +128,12 @@ classes(){
  (notice?"":'<div class="home-foot"><span>'+esc(backupAge())+' '+esc(storageLabel(storageBytes()))+' utilisés.</span><div class="row">'+btn("Faire une sauvegarde","export-json","small")+btn("Stockage","storage","small quiet")+'</div></div>');
 },
 class(){
- const c=cls(),key=activeTrimester==="unclassified"?"":activeTrimester,current=c.tables.filter(t=>(t.trimester||"")===key);
- const tabs=Object.entries(trimesterLabels).map(([id,label])=>segBtn(id,label,c.tables.filter(t=>t.trimester===id).length)).join("")+(c.tables.some(t=>!t.trimester)?segBtn("unclassified","À classer",c.tables.filter(t=>!t.trimester).length):"");
- let html='<div class="crumbs">'+btn("← Mes classes","classes","quiet small")+'</div><div class="page-head"><div><h1>'+esc(c.name)+'</h1><p class="muted">'+plural(c.students.length,"élève")+'</p></div><div class="row">'+btn("Élèves","students")+btn("Bilan du trimestre","bilan")+btn("+ Nouvelle évaluation","new-trimester:"+key,"primary")+'</div></div>';
+ const c=cls(),ccfTab=activeTrimester==="ccf",key=activeTrimester==="unclassified"||ccfTab?"":activeTrimester,current=ccfTab?c.tables.filter(isCcf):c.tables.filter(t=>(t.trimester||"")===key);
+ const tabs=Object.entries(trimesterLabels).map(([id,label])=>segBtn(id,label,c.tables.filter(t=>t.trimester===id).length)).join("")+(c.tables.some(t=>!t.trimester)?segBtn("unclassified","À classer",c.tables.filter(t=>!t.trimester).length):"")+segBtn("ccf","CCF Terminale",c.tables.filter(isCcf).length);
+ let html='<div class="crumbs">'+btn("← Mes classes","classes","quiet small")+'</div><div class="page-head"><div><h1>'+esc(c.name)+'</h1><p class="muted">'+plural(c.students.length,"élève")+'</p></div><div class="row">'+btn("Élèves","students")+btn("Bilan du trimestre","bilan")+(ccfTab?btn("+ Épreuve CCF","new-ccf","primary"):btn("+ Nouvelle évaluation","new-trimester:"+key,"primary"))+'</div></div>';
  if(!c.students.length)html+='<div class="notice"><p>Commence par ajouter tes élèves : importe un fichier CSV ou colle une liste.</p><div class="row">'+btn("Importer un CSV","import-csv","primary small")+btn("Coller une liste","paste-students","small")+'</div></div>';
  html+='<div class="seg" role="group" aria-label="Choisir un trimestre">'+tabs+'</div>';
- html+=current.length?'<div class="eval-list">'+current.map(evalRow).join("")+'</div>':'<div class="empty" style="margin-top:14px"><p>Aucune évaluation dans cette période.</p>'+btn("+ Nouvelle évaluation","new-trimester:"+key,"primary")+'</div>';
+ html+=current.length?'<div class="eval-list">'+current.map(evalRow).join("")+'</div>':ccfTab?'<div class="empty" style="margin-top:14px"><p>Aucune épreuve CCF pour l’instant. Les fiches certificatives du lycée sont prêtes pour 10 activités : la saisie du jour calcule la note au regard du barème.</p>'+btn("+ Épreuve CCF","new-ccf","primary")+'</div>':'<div class="empty" style="margin-top:14px"><p>Aucune évaluation dans cette période.</p>'+btn("+ Nouvelle évaluation","new-trimester:"+key,"primary")+'</div>';
  if(c.folders.length)html+='<details class="archive-box" data-keep="folders"><summary>Dossiers ('+c.folders.length+')</summary>'+c.folders.map(f=>'<div class="section-head"><h3>'+esc(f.name)+'</h3><div class="row">'+btn("Renommer","rename-folder:"+f.id,"small")+btn("Supprimer le dossier","delete-folder:"+f.id,"small danger")+'</div></div><div class="eval-list">'+(c.tables.filter(t=>t.folderId===f.id).map(evalRow).join("")||'<p class="muted">Dossier vide.</p>')+'</div>').join("")+'</details>';
  return html;
 },
@@ -234,7 +234,7 @@ function computedScore(t,sid){
 function scoreText(t,sid){const s=computedScore(t,sid);return !s?"":s.missing?plural(s.missing,"compétence")+" à évaluer":fr(s.earned)+" / "+fr(s.max)+" points, soit "+fr(s.note)+" / 20"}
 const scoreLine=(t,sid)=>scored(t).length?'<p class="score-line" data-score="'+esc(sid)+'">'+esc(scoreText(t,sid))+'</p>':"";
 /* Avec des points, la note est calculée ; sans points, c'est la note saisie à la main qui compte. */
-function finalNote(t,sid){return scored(t).length?computedScore(t,sid).note:parseNote(t.results[sid]?.note)}
+function finalNote(t,sid){if(isCcf(t)){const r=t.results[sid];return r&&STATUS[r.status]?null:ccfEval(t,sid)?.note??null}return scored(t).length?computedScore(t,sid).note:parseNote(t.results[sid]?.note)}
 const autoNote=(t,sid)=>{const n=finalNote(t,sid);return n===null?"–":fr(n)};
 function noteField(t,sid,a,cls=""){return scored(t).length?'<output class="note-auto" data-note-auto="'+esc(sid)+'">'+esc(autoNote(t,sid))+'</output>':noteInput(sid,a,cls)}
 function refreshScores(t){
@@ -255,10 +255,15 @@ function resumeBar(){
 }
 function evalRow(t){
  const c=cls(),seen=Object.keys(t.results).filter(id=>hasObservation(t,id)).length;
- return '<article class="eval-row"><div><h3>'+esc(t.name)+'</h3><p>'+plural(t.observables.length,"compétence")+', '+plural(t.groups.length,"groupe")+', '+seen+'/'+c.students.length+' élèves observés</p></div>'+btn("Ouvrir","open-table:"+t.id,"primary")+menu("Options de "+t.name,btn("Renommer ou changer de trimestre","edit-table:"+t.id,"small")+btn("Réutiliser dans une autre classe","reuse-table:"+t.id,"small")+btn("Dupliquer sans les notes","duplicate-table:"+t.id,"small")+btn("Archiver en HTML","export-table:"+t.id,"small")+btn("Supprimer l’évaluation","delete-table:"+t.id,"small danger"))+'</article>';
+ const sub=isCcf(t)?'<span class="tag ccf-tag">CCF '+esc(ccfSpec(t).ca)+'</span> '+esc(ccfSpec(t).name)+', '+c.students.filter(s=>finalNote(t,s.id)!==null).length+'/'+c.students.length+' élèves notés'+(trimesterLabels[t.trimester]?', '+trimesterLabels[t.trimester]:""):plural(t.observables.length,"compétence")+', '+plural(t.groups.length,"groupe")+', '+seen+'/'+c.students.length+' élèves observés';
+ return '<article class="eval-row"><div><h3>'+esc(t.name)+'</h3><p>'+sub+'</p></div>'+btn("Ouvrir","open-table:"+t.id,"primary")+menu("Options de "+t.name,btn("Renommer ou changer de trimestre","edit-table:"+t.id,"small")+btn("Réutiliser dans une autre classe","reuse-table:"+t.id,"small")+btn("Dupliquer sans les notes","duplicate-table:"+t.id,"small")+btn("Archiver en HTML","export-table:"+t.id,"small")+btn("Supprimer l’évaluation","delete-table:"+t.id,"small danger"))+'</article>';
 }
 function evalHead(){
  const c=cls(),t=tab(),p=view.page;
+ if(isCcf(t)){
+  const act=p==="ccf-table"?"ccf-table":p==="ccf-bareme"?"ccf-bareme":"ccf",it=(id,label)=>'<button type="button" data-action="tab:'+id+'"'+(act===id?' aria-current="page"':"")+'>'+label+'</button>';
+  return '<header class="eval-head"><div class="eval-title"><div class="crumbs">'+btn("← "+esc(c.name),"open-class:"+c.id,"quiet small")+'</div><h1>'+esc(t.name)+'</h1><p class="eval-sub">Épreuve CCF · '+esc(ccfSpec(t).name)+' · '+esc(ccfSpec(t).ca)+'</p></div><nav class="tabs" aria-label="Étapes de l’épreuve">'+it("ccf","Saisie")+it("ccf-table","Récapitulatif")+it("ccf-bareme","Barème")+'</nav></header>';
+ }
  const active=p==="setup"?"setup":p==="terrain"?"terrain":p==="table"?"table":"observation";
  const item=(id,label)=>'<button type="button" data-action="tab:'+id+'"'+(active===id?' aria-current="page"':"")+'>'+label+'</button>';
  return '<header class="eval-head"><div class="eval-title"><div class="crumbs">'+btn("← "+esc(c.name),"open-class:"+c.id,"quiet small")+'</div><h1>'+esc(t.name)+'</h1></div><nav class="tabs" aria-label="Étapes de l’évaluation">'+item("setup","Compétences")+item("terrain","Groupes")+item("observation","Observer")+item("table","Bilan")+'</nav></header>';
@@ -283,14 +288,15 @@ function installNotice(){
 }
 /* Une couleur par espace : le prof sait où il est sans lire. */
 function accentFor(page){
- if(page==="class"||page==="bilan")return {T1:"blue",T2:"green",T3:"purple"}[activeTrimester]||"slate";
+ if(page==="class"||page==="bilan")return {T1:"blue",T2:"green",T3:"purple",ccf:"orange"}[activeTrimester]||"slate";
  if(page==="terrain"||page==="students")return "green";
- if(page==="table"||page==="storage")return "purple";
+ if(page==="table"||page==="storage"||page==="ccf-table")return "purple";
+ if(page.startsWith("ccf"))return "orange";
  if(page.startsWith("observation"))return "orange";
  return "blue";
 }
 function render(){
- const page=pages[view.page]&&(!["class","students","bilan"].includes(view.page)||cls())&&(!["setup","terrain","observation","observation-group","observation-individual","observation-student","table"].includes(view.page)||tab())?view.page:"classes";
+ const page=pages[view.page]&&(!["class","students","bilan"].includes(view.page)||cls())&&(!["setup","terrain","observation","observation-group","observation-individual","observation-student","table","ccf","ccf-student","ccf-table","ccf-bareme"].includes(view.page)||tab())?view.page:"classes";
  view.page=page;
  const open=[...document.querySelectorAll("details[data-keep][open]")].map(d=>d.dataset.keep);
  const pageKey=page+view.classId+view.tableId+observationStudentId+observationGroupId,y=scrollY;
@@ -475,6 +481,138 @@ function adminPanel(){
   save();close();render();toast(remarksOn()?"Appréciations activées.":"Appréciations masquées.");
  },{saveLabel:"Enregistrer"});
 }
+
+/* ---------- Épreuves CCF de Terminale ---------- */
+/* Une épreuve CCF est une évaluation avec t.ccf = {apsa}. Les saisies de chaque élève sont dans
+   t.results[idÉlève].ccf = {v: valeurs saisies, d: degrés choisis, p: points ajustés, rep: répartition, role}.
+   La note /20 passe par finalNote : elle remonte dans les bilans comme les autres évaluations. */
+const CCFX=window.CCF||{SPECS:{},REPARTITIONS:{},DEG_PTS:[],evaluate:()=>null};
+const CCF_DESC=window.CCF_DESC||{};
+const isCcf=t=>!!(t&&t.ccf&&CCFX.SPECS[t.ccf.apsa]);
+const ccfSpec=t=>CCFX.SPECS[t.ccf.apsa];
+const classOfTable=t=>data.classes.find(c=>c.tables.includes(t));
+function ccfEval(t,sid,c){c=c||classOfTable(t);const st=c?.students.find(s=>s.id===sid);return CCFX.evaluate(t.ccf.apsa,t.results[sid]?.ccf,st?.sex||"")}
+function ccfWrite(sid,fn,later){updateResult(sid,r=>{if(!r.ccf||typeof r.ccf!=="object")r.ccf={};["v","d","p"].forEach(k=>{if(!r.ccf[k]||typeof r.ccf[k]!=="object")r.ccf[k]={}});fn(r.ccf)},later)}
+const ptsLabel=n=>n==null?"–":fr(n);
+const pointSteps=(a,b)=>{const out=[];for(let x=a;x<=b+1e-9;x+=0.25)out.push(Math.round(x*100)/100);return out};
+function ccfDescBlock(t,key,keep){
+ const list=CCF_DESC[t.ccf.apsa]?.[key];if(!list)return "";
+ return '<details class="criteria" data-keep="'+esc(keep)+'"><summary>Repères des degrés</summary>'+list.map((txt,i)=>'<div class="criterion c'+(i+1)+'"><b>'+(i+1)+'</b><span>'+esc(txt)+'</span></div>').join("")+'<p class="criteria-note">Repères issus de la fiche certificative de l’épreuve.</p></details>';
+}
+function ccfDegreeButtons(sid,k,deg,auto,labels){
+ return '<div class="ccf-degrees">'+[1,2,3,4].map(n=>'<button type="button" class="ccf-deg d'+n+(auto&&deg===n?" auto":"")+'" aria-pressed="'+(deg===n)+'" data-action="ccf-deg:'+esc(sid)+':'+k+':'+n+'" aria-label="Degré '+n+'">Degré '+n+(labels?.[n-1]!=null?'<small>'+labels[n-1]+'</small>':"")+'</button>').join("")+'</div>';
+}
+function ccfLive(t,st){
+ const sp=ccfSpec(t),e=ccfEval(t,st.id),sid=st.id,R=e.R;
+ let html=e.info.filter(Boolean).length?'<div class="ccf-info">'+e.info.map(x=>'<p>'+esc(x)+'</p>').join("")+'</div>':"";
+ html+='<section class="ccf-section"><div class="ccf-section-head"><h3>AFL1 · produire</h3><b>'+ptsLabel(e.afl1pts)+' / 12</b></div>';
+ let lastGroup="";
+ e.afl1.forEach((o,i)=>{
+  const c=sp.afl1[i];
+  if(c.group&&c.group!==lastGroup){html+='<h4 class="ccf-group">'+esc(c.group)+'</h4>';lastGroup=c.group}
+  html+='<div class="ccf-comp"><div class="ccf-comp-head"><span>'+esc(o.label)+' <small class="muted">/ '+fr(o.max)+'</small></span><b class="ccf-pts'+(o.pts==null?" empty":"")+'">'+ptsLabel(o.pts)+'</b></div>';
+  if(c.kind==="auto"){html+='<p class="ccf-why">'+esc(o.why||"")+(o.pts!=null?' <span class="tag">calcul automatique</span>':"")+'</p>'}
+  else{
+   const labels=c.kind==="cells"?(o.col!=null?c.cells.map(row=>fr(row[o.col])):null):c.ranges.map(([a,b])=>fr(a)+" à "+fr(b));
+   html+=ccfDegreeButtons(sid,c.k,o.deg,o.degAuto,labels);
+   if(o.degAuto)html+='<p class="ccf-why"><span class="tag">degré proposé</span> '+esc(o.sugWhy||"")+' — touche un degré pour confirmer ou corriger.</p>';
+   else if(o.sugWhy&&o.suggested)html+='<p class="ccf-why muted">Aide : '+esc(o.sugWhy)+' (degré '+o.suggested+' proposé).</p>';
+   if(c.kind==="range"&&o.deg){
+    html+='<div class="ccf-chips" role="group" aria-label="Points dans le degré">'+pointSteps(o.range[0],o.range[1]).map(x=>'<button type="button" class="ccf-chip" aria-pressed="'+(Math.abs(x-o.pts)<1e-9)+'" data-action="ccf-pts:'+esc(sid)+':'+c.k+':'+x+'">'+fr(x)+(Math.abs(x-o.proposed)<1e-9?'<small>proposé</small>':"")+'</button>').join("")+'</div>';
+   }
+   if(o.why)html+='<p class="ccf-why muted">'+esc(o.why)+'</p>';
+  }
+  if(c.desc)html+=ccfDescBlock(t,c.desc,"ccf1:"+c.k);
+  html+='</div>';
+ });
+ html+='</section>';
+ const afl=(title,list,pts,coef,items,mode)=>{
+  let h='<section class="ccf-section"><div class="ccf-section-head"><h3>'+title+'</h3><b>'+ptsLabel(pts)+' / '+(2*coef)+'</b></div>';
+  list.forEach((o,i)=>{
+   const f=coef*(o.weight||1)/(mode==="all"?list.length:1);
+   const it=items[i],retained=mode==="choice"&&e.role===o.k&&items.length>1;
+   h+='<div class="ccf-comp'+(mode==="choice"&&items.length>1&&!retained?" ccf-dim":"")+'"><div class="ccf-comp-head"><span>'+esc(o.label)+(retained?' <span class="tag">rôle retenu</span>':"")+'</span><b class="ccf-pts'+(o.pts==null?" empty":"")+'">'+(o.pts==null?"–":fr(o.pts*f))+'</b></div>'+ccfDegreeButtons(sid,o.k,o.deg,o.degAuto,CCFX.DEG_PTS.map(x=>fr(Math.round(x*f*100)/100)+" pt"));
+   if(o.degAuto)h+='<p class="ccf-why"><span class="tag">degré proposé</span> '+esc(o.why)+' — touche un degré pour confirmer ou corriger.</p>';
+   else if(o.why)h+='<p class="ccf-why muted">'+esc(o.why)+(o.suggested?' (degré '+o.suggested+' proposé)':"")+'</p>';
+   h+=ccfDescBlock(t,it.desc,"ccf:"+o.k)+'</div>';
+  });
+  return h+'</section>';
+ };
+ html+=afl("AFL2 · s’entraîner",e.a2,e.afl2pts,R.c2,sp.afl2,"all");
+ html+=afl("AFL3 · rôles",e.a3,e.afl3pts,R.c3,sp.afl3.items,sp.afl3.mode);
+ html+='<div class="ccf-total"><span>AFL1 '+ptsLabel(e.afl1pts)+'/12 · AFL2 '+ptsLabel(e.afl2pts)+'/'+2*R.c2+' · AFL3 '+ptsLabel(e.afl3pts)+'/'+2*R.c3+'</span><strong>'+(e.note!=null?fr(e.note)+' / 20':'À compléter')+'</strong></div>';
+ if(e.note==null&&e.missing.length)html+='<p class="muted small-text ccf-missing">Reste à renseigner : '+e.missing.map(esc).join(" ; ")+'.</p>';
+ return html;
+}
+function patchCcf(){const t=tab(),st=cls()?.students.find(s=>s.id===observationStudentId),box=$("ccf-live");if(box&&t&&st&&isCcf(t)){const open=[...box.querySelectorAll("details[data-keep][open]")].map(d=>d.dataset.keep);box.innerHTML=ccfLive(t,st);box.querySelectorAll("details[data-keep]").forEach(d=>{if(open.includes(d.dataset.keep))d.open=true})}}
+function ccfField(sid,f,value){
+ const common='data-ccf-field="'+esc(f.k)+'" data-ccf-student="'+esc(sid)+'" aria-label="'+esc(f.label)+'"';
+ if(f.type==="select")return '<label class="field">'+esc(f.label)+'<select '+common+'>'+f.opts.map(([k,l])=>'<option value="'+esc(k)+'"'+(String(value||"")===k?" selected":"")+'>'+esc(l)+'</option>').join("")+'</select></label>';
+ return '<label class="field">'+esc(f.label)+'<input class="input" '+common+' value="'+esc(value??"")+'" placeholder="'+esc(f.ph||"")+'" inputmode="'+(f.type==="time"?"text":"decimal")+'" autocomplete="off"></label>';
+}
+const ccfPages={
+"ccf"(){
+ const c=cls(),t=tab(),sp=ccfSpec(t),students=[...c.students].sort(byName);
+ if(!students.length)return evalHead()+noStudents();
+ let done=0;
+ const rows=students.map(s=>{const r=t.results[s.id]||{},e=ccfEval(t,s.id,c);if(e.note!=null||STATUS[r.status])done++;
+  const state=STATUS[r.status]?'<span class="state '+r.status+'">'+STATUS[r.status]+'</span>':e.note!=null?'<span class="state done">'+fr(e.note)+' / 20</span>':hasObservation(t,s.id)?'<span class="state">En cours · '+fr(e.partial)+' pts</span>':'<span class="state">À évaluer</span>';
+  return '<button type="button" class="obs-row" data-action="ccf-open:'+esc(s.id)+'"><span>'+esc(s.name)+sexTag(s)+'</span>'+state+'</button>'}).join("");
+ return evalHead()+'<p class="muted ccf-epreuve">'+esc(sp.epreuve)+'</p><div class="progress"><span>'+done+' sur '+students.length+'</span><div class="progress-bar"><span style="width:'+Math.round(done/students.length*100)+'%"></span></div></div><div class="obs-list">'+rows+'</div>';
+},
+"ccf-student"(){
+ const c=cls(),t=tab(),sp=ccfSpec(t),st=c.students.find(x=>x.id===observationStudentId);
+ if(!st){view.page="ccf";return ccfPages.ccf()}
+ const order=[...c.students].sort(byName),i=order.findIndex(s=>s.id===st.id),prev=order[i-1],next=order[i+1];
+ const r=t.results[st.id]||{},cc=r.ccf||{},v=cc.v||{},e=ccfEval(t,st.id,c);
+ const seg=(label,items,cur,act)=>'<div class="ccf-choice"><span class="ccf-choice-label">'+label+'</span><div class="seg">'+items.map(([k,l])=>'<button type="button" aria-pressed="'+(cur===k)+'" data-action="'+act+':'+esc(st.id)+':'+k+'">'+l+'</button>').join("")+'</div></div>';
+ let html=evalHead()+'<div class="row" style="margin-bottom:10px">'+btn("← Liste des élèves","ccf-back","quiet small")+'</div>'+
+ '<div class="sheet-nav">'+(prev?btn("‹ <span>"+esc(prev.name)+"</span>","ccf-open:"+prev.id):'<span></span>')+'<div><h2>'+esc(st.name)+'</h2><span class="muted small-text">'+(i+1)+' sur '+order.length+'</span></div>'+(next?btn("<span>"+esc(next.name)+"</span> ›","ccf-open:"+next.id,"primary"):'<span></span>')+'</div>';
+ html+='<section class="sheet ccf-choices">'+seg("Présence",[["","Présent"],["absent","Absent"],["dispense","Dispensé"]],r.status||"","set-status")+
+  (sp.sex?seg("Barème",[["F","Fille"],["M","Garçon"]],st.sex||"","ccf-sex"):"")+
+  seg("Répartition AFL2 / AFL3"+(cc.rep?"":' <span class="tag">4/4 par défaut</span>'),Object.entries(CCFX.REPARTITIONS).map(([k,o])=>[k,o.label]),cc.rep||"","ccf-rep")+
+  (sp.afl3.mode==="choice"&&sp.afl3.items.length>1?seg("Rôle évalué (AFL3)"+(cc.role?"":' <span class="tag">meilleur rôle noté</span>'),sp.afl3.items.map(x=>[x.k,x.label]),cc.role||"","ccf-role"):"")+'</section>';
+ if(STATUS[r.status])html+='<div class="notice"><p>'+esc(st.name)+' est noté'+(st.sex==="F"?"e":"")+' « '+STATUS[r.status].toLowerCase()+' » : aucune note n’est calculée pour cette épreuve.</p></div>';
+ if(sp.fields.length)html+='<section class="sheet ccf-inputs"><h3>Saisies du jour</h3>'+sp.fields.map(g=>'<fieldset class="ccf-fieldset"><legend>'+esc(g.group)+'</legend><div class="ccf-fields">'+g.items.map(f=>ccfField(st.id,f,v[f.k])).join("")+'</div></fieldset>').join("")+'<p class="muted small-text">'+(sp.fields.some(g=>g.items.some(f=>f.type==="time"))?"Temps : 3’25, 3:25 ou 205 (secondes) ; 52,5 pour un 50 m. ":"")+'Le calcul se met à jour pendant la saisie.</p></section>';
+ html+='<div id="ccf-live">'+ccfLive(t,st)+'</div>';
+ html+='<section class="sheet"><label class="field">Observation<textarea class="obs-text" data-observation-student="'+esc(st.id)+'" placeholder="Remarques du jury…">'+esc(r.comment||"")+'</textarea></label></section>';
+ return html;
+},
+"ccf-table"(){
+ const c=cls(),t=tab(),sp=ccfSpec(t),students=[...c.students].sort(byName);
+ const evals=students.map(s=>({s,r:t.results[s.id]||{},e:ccfEval(t,s.id,c)})),notes=evals.map(x=>STATUS[x.r.status]?null:x.e.note).filter(n=>n!=null);
+ const mean=notes.length?fr(Math.round(notes.reduce((a,b)=>a+b,0)/notes.length*100)/100):"–";
+ return evalHead()+'<div class="page-head"><h2>Récapitulatif de l’épreuve</h2><div class="row">'+btn("Exporter (CSV)","ccf-csv")+'</div></div><div class="stats"><div><strong>'+notes.length+'/'+students.length+'</strong>élèves notés</div><div><strong>'+mean+'</strong>moyenne</div><div><strong>'+(notes.length?fr(Math.min(...notes))+" à "+fr(Math.max(...notes)):"–")+'</strong>note min. à max.</div></div>'+
+ (students.length?'<div class="tablewrap ccf-table"><table><thead><tr><th>Élève</th>'+sp.afl1.map(o=>'<th>'+esc(o.label)+' <small>/'+fr(o.max)+'</small></th>').join("")+'<th>AFL1 /12</th><th>Répartition</th><th>AFL2</th><th>AFL3</th><th>Note /20</th></tr></thead><tbody>'+evals.map(({s,r,e})=>{
+  const out=STATUS[r.status];
+  return '<tr><td><button type="button" class="linkish" data-action="ccf-open:'+esc(s.id)+'">'+esc(s.name)+'</button>'+(out?' <span class="state '+r.status+'">'+out+'</span>':"")+'</td>'+e.afl1.map(o=>'<td>'+ptsLabel(o.pts)+'</td>').join("")+'<td><b>'+ptsLabel(e.afl1pts)+'</b></td><td>'+e.rep.replace("-"," / ")+'</td><td>'+ptsLabel(e.afl2pts)+'</td><td>'+ptsLabel(e.afl3pts)+(e.role&&sp.afl3.items.length>1?' <small>'+esc(sp.afl3.items.find(x=>x.k===e.role)?.label||"")+'</small>':"")+'</td><td><b>'+(out?"–":ptsLabel(e.note))+'</b></td></tr>'}).join("")+'</tbody></table></div>':noStudents());
+},
+"ccf-bareme"(){
+ const t=tab(),sp=ccfSpec(t),D=CCF_DESC[t.ccf.apsa]||{};
+ const descTable=key=>D[key]?'<div class="ccf-desc-grid">'+D[key].map((x,i)=>'<div class="criterion c'+(i+1)+'"><b>'+(i+1)+'</b><span>'+esc(x)+'</span></div>').join("")+'</div>':"";
+ const how=c=>c.kind==="auto"?"Calculé automatiquement à partir des saisies du jour.":c.kind==="cells"?"Le jury choisit le degré ; la case du barème dépend des saisies du jour : "+c.cells.map((row,i)=>"degré "+(i+1)+" : "+row.map(fr).join(" / ")).join(" ; ")+".":"Le jury choisit le degré puis la note dans l’empan : "+c.ranges.map(([a,b],i)=>"degré "+(i+1)+" : "+fr(a)+" à "+fr(b)).join(" ; ")+".";
+ return evalHead()+'<section class="sheet"><h2>'+esc(sp.name)+' · '+esc(sp.ca)+'</h2><p>'+esc(sp.epreuve)+'</p><p class="muted small-text">AFL1 sur 12 points. AFL2 et AFL3 sur 8 points, répartis au choix de l’élève : 4/4, 6/2 ou 2/6 (degrés 1 à 4 = 0,5 / 1 / 1,5 / 2 points, multipliés par 1, 2 ou 3).</p></section>'+
+ '<div class="section-head"><h2>AFL1</h2></div>'+sp.afl1.map(c=>'<section class="sheet ccf-bareme"><h3>'+esc(c.label)+' <small class="muted">/ '+fr(c.max)+'</small></h3><p class="muted small-text">'+esc(how(c))+'</p>'+(c.desc?descTable(c.desc):"")+'</section>').join("")+
+ '<div class="section-head"><h2>AFL2</h2></div>'+sp.afl2.map(c=>'<section class="sheet ccf-bareme"><h3>'+esc(c.label)+'</h3>'+descTable(c.desc)+'</section>').join("")+
+ '<div class="section-head"><h2>AFL3</h2></div>'+sp.afl3.items.map(c=>'<section class="sheet ccf-bareme"><h3>'+esc(c.label)+'</h3>'+descTable(c.desc)+'</section>').join("");
+}
+};
+function exportCcfCsv(){
+ const c=cls(),t=tab(),sp=ccfSpec(t),fields=sp.fields.flatMap(g=>g.items);
+ const rows=[["Élève","Statut",...(sp.sex?["Sexe"]:[]),...fields.map(f=>f.label),...sp.afl1.map(o=>o.label+" /"+fr(o.max)),"AFL1 /12","Répartition AFL2/AFL3","AFL2","Rôle AFL3","AFL3","Note /20","Observation"]];
+ [...c.students].sort(byName).forEach(s=>{const r=t.results[s.id]||{},e=ccfEval(t,s.id,c),v=r.ccf?.v||{};
+  rows.push([s.name,STATUS[r.status]||"",...(sp.sex?[s.sex==="F"?"Fille":s.sex==="M"?"Garçon":""]:[]),...fields.map(f=>f.type==="select"?(f.opts.find(o=>o[0]===v[f.k])?.[1]||""):v[f.k]||""),...e.afl1.map(o=>o.pts==null?"":fr(o.pts)),e.afl1pts==null?"":fr(e.afl1pts),e.rep.replace("-","/"),e.afl2pts==null?"":fr(e.afl2pts),sp.afl3.items.find(x=>x.k===e.role)?.label||"",e.afl3pts==null?"":fr(e.afl3pts),STATUS[r.status]||e.note==null?"":fr(e.note),r.comment||""])});
+ exportFile("ccf-"+safeName(c.name)+"-"+safeName(t.name)+"-"+today()+".csv","﻿"+rows.map(r=>r.map(csvCell).join(";")).join("\r\n"),"text/csv;charset=utf-8");
+}
+function newCcfForm(){
+ const c=cls(),groups={};Object.entries(CCFX.SPECS).forEach(([k,s])=>{(groups[s.ca]=groups[s.ca]||[]).push([k,s.name])});
+ modal("Nouvelle épreuve CCF (Terminale)",'<label class="field">Activité<select id="fccf">'+Object.entries(groups).map(([ca,list])=>'<optgroup label="'+esc(ca)+'">'+list.map(([k,n])=>'<option value="'+esc(k)+'">'+esc(n)+'</option>').join("")+'</optgroup>').join("")+'</select></label>'+field("Nom de l’épreuve (facultatif)","fname","","text",'placeholder="CCF Demi-fond"')+trimesterOptions(currentTrimester())+'<p class="muted small-text">Barèmes repris des fiches certificatives du lycée. La note /20 remonte dans le bilan du trimestre choisi.</p>',()=>{
+  const apsa=input("fccf"),sp=CCFX.SPECS[apsa];if(!sp)return;
+  const t={id:uid(),name:input("fname")||"CCF "+sp.name.replace(/ \(.*\)$/,""),trimester:input("ftrimester"),folderId:null,observables:[],results:{},groups:[],ccf:{apsa}};
+  c.tables.push(t);save();close();terrainSelection.clear();view.tableId=t.id;data.lastOpened={classId:c.id,tableId:t.id};go("ccf");
+ },{saveLabel:"Créer"});
+}
+Object.assign(pages,ccfPages);
 
 /* ---------- Catalogue APSA et critères ---------- */
 /* Catalogue pédagogique : exemples modifiables, pas des citations de textes officiels. */
@@ -740,6 +878,7 @@ document.addEventListener("input",e=>{
  if(d.observationGroup){const g=tab()?.groups.find(x=>x.id===d.observationGroup);if(g){g.comment=e.target.value;saveSoon()}}
  else if(d.observationStudent)updateResult(d.observationStudent,r=>{r.comment=e.target.value},true);
  else if(d.observationNote)updateResult(d.observationNote,r=>{r.note=e.target.value},true);
+ else if(d.ccfField){ccfWrite(d.ccfStudent,cc=>{cc.v[d.ccfField]=e.target.value},true);patchCcf()}
  else if(d.bilanRemark){setRemark(d.bilanRemark,e.target.value);saveSoon()}
  else if(d.bilanClassRemark){setRemark("class",e.target.value);saveSoon()}
  else if(d.bilanOverride||d.bilanCoef){const c=cls(),b=bilanOf(c,bilanTri());if(d.bilanOverride)b.overrides[d.bilanOverride]=e.target.value;else b.coefs[d.bilanCoef]=e.target.value;saveSoon();refreshBilan()}
@@ -769,7 +908,7 @@ document.addEventListener("keydown",e=>{
 document.addEventListener("click",e=>{document.querySelectorAll("details.menu[open]").forEach(m=>{if(!m.contains(e.target)||e.target.closest(".menu-list"))m.open=false})},true);
 
 /* ---------- Actions ---------- */
-function go(page,extra={}){view={...view,...extra,page};if(view.tableId&&["setup","terrain","table"].includes(page))lastTab[view.tableId]=page;render()}
+function go(page,extra={}){view={...view,...extra,page};if(view.tableId&&["setup","terrain","table","ccf","ccf-table","ccf-bareme"].includes(page))lastTab[view.tableId]=page;render()}
 const actions={
  classes(){view={page:"classes",classId:null,tableId:null};render()},
  home(){view={page:"home",classId:null,tableId:null};render()},
@@ -777,7 +916,7 @@ const actions={
  "select-trimester"(id){activeTrimester=id;render()},
  "open-eval"(cid,id){view={page:"class",classId:cid,tableId:null};activeTrimester=currentTrimester();actions["open-table"](id)},
  "quick-eval"(cid){view={page:"class",classId:cid,tableId:null};activeTrimester=currentTrimester();actions["new-trimester"](activeTrimester)},
- "open-table"(id){const t=cls().tables.find(x=>x.id===id);data.lastOpened={classId:view.classId,tableId:id};save();terrainSelection.clear();observationGroupId=null;view.tableId=id;view.page=lastTab[id]||(!t.observables.length?"setup":t.groups.length?"observation":"observation-individual");render()},
+ "open-table"(id){const t=cls().tables.find(x=>x.id===id);data.lastOpened={classId:view.classId,tableId:id};save();terrainSelection.clear();observationGroupId=null;view.tableId=id;view.page=isCcf(t)?(lastTab[id]||"ccf"):lastTab[id]||(!t.observables.length?"setup":t.groups.length?"observation":"observation-individual");render()},
  tab(id){terrainSelection.clear();go(id==="observation"&&!tab().groups.length?"observation-individual":id)},
  "observation-start"(){go("observation")},
  "observation-individual-start"(){observationGroupId=null;go("observation-individual")},
@@ -815,7 +954,7 @@ const actions={
   if(!others.length){toast("Crée d’abord une autre classe.");return}
   modal("Réutiliser dans une autre classe",'<p class="muted">Copie le nom et les compétences de « '+esc(t.name)+' ». Les notes et les groupes restent ici.</p><label class="field">Classe<select id="fclass">'+others.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join("")+'</select></label>',()=>{
    const target=data.classes.find(x=>x.id===input("fclass"));if(!target)return;
-   target.tables.push({id:uid(),name:t.name,trimester:t.trimester,folderId:null,observables:JSON.parse(JSON.stringify(t.observables)),results:{},groups:[]});
+   target.tables.push({id:uid(),name:t.name,trimester:t.trimester,folderId:null,observables:JSON.parse(JSON.stringify(t.observables)),results:{},groups:[],...(t.ccf?{ccf:{...t.ccf}}:{})});
    save();close();render();toast("Évaluation copiée dans "+target.name+".");
   },{saveLabel:"Copier"});
  },
@@ -886,6 +1025,15 @@ const actions={
   tt.results={};tt.groups.forEach(g=>{g.comment="";g.levels={}});save();render();
  },
  bilan(){go("bilan")},
+ "new-ccf"(){newCcfForm()},
+ "ccf-open"(sid){observationStudentId=sid;go("ccf-student")},
+ "ccf-back"(){go("ccf")},
+ "ccf-sex"(sid,sex){const s=cls().students.find(x=>x.id===sid);if(!s)return;s.sex=s.sex===sex?null:sex;save();render()},
+ "ccf-rep"(sid,k){ccfWrite(sid,cc=>{cc.rep=k});render()},
+ "ccf-role"(sid,k){ccfWrite(sid,cc=>{cc.role=cc.role===k?"":k});render()},
+ "ccf-deg"(sid,k,n){const num=Number(n);ccfWrite(sid,cc=>{cc.d[k]=cc.d[k]===num?null:num;delete cc.p[k]});patchCcf()},
+ "ccf-pts"(sid,k,x){ccfWrite(sid,cc=>{cc.p[k]=x});patchCcf()},
+ "ccf-csv"(){exportCcfCsv()},
  "bilan-trimester"(id){activeTrimester=id;render()},
  "bilan-csv"(){exportBilanCsv()},
  "bilan-tag"(target,k,el){
