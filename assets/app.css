@@ -523,3 +523,4 @@ tbody tr:nth-child(even) td{background:#fbfaf6}
 .ccf-calc{margin:0 0 6px;padding:6px 10px;border-radius:6px;background:var(--accent-tint);font-weight:600;font-size:15px}
 .ccf-row-parts{display:block;font-size:13px;font-weight:500;color:var(--ink-soft)}
 @media(max-width:700px){.ccf-summary{grid-template-columns:1fr 1fr}}
+.ccf-notice{margin-bottom:14px}

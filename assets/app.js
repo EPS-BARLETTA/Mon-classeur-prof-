@@ -5,7 +5,7 @@
 "use strict";
 const KEY="mon-classeur-prof-v1";
 const BACKUP_REMINDER_DAYS=14;
-const APP_VERSION=15;
+const APP_VERSION=16;
 const uid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
 const initial=()=>({version:1,year:"2026–2027",classes:[]});
 const $=id=>document.getElementById(id);
@@ -150,7 +150,7 @@ storage(){
 },
 setup(){
  const t=tab(),list=t.observables;
- return evalHead()+'<div class="page-head"><div><h2>Compétences évaluées</h2><p class="muted">Degrés de maîtrise de 1 à 4, individuels ou par groupe.</p></div>'+competencyActions()+'</div>'+
+ return evalHead()+(!isCollegeClass()?'<div class="notice ccf-notice"><p><b>Épreuve de Terminale ?</b> Le mode CCF calcule la note à partir des fiches certificatives (AFL1, AFL2, AFL3). Il se crée depuis l’onglet « CCF Terminale » de la classe.</p>'+btn("Créer une épreuve CCF","new-ccf","primary small")+'</div>':"")+'<div class="page-head"><div><h2>Compétences évaluées</h2><p class="muted">Degrés de maîtrise de 1 à 4, individuels ou par groupe.</p></div>'+competencyActions()+'</div>'+
  (list.length?'<div class="comp-list">'+list.map(o=>'<div class="comp-row"><div><h3>'+esc(o.name)+'</h3><span class="tag">'+esc(referenceLevelLabel(resolvedReference(o)))+'</span> <span class="tag">'+(observableScope(o)==="collective"?"Par groupe":"Par élève")+'</span></div>'+'<label class="points-field">Points<input class="input" type="number" inputmode="decimal" min="0" step=".5" data-observable-points="'+esc(o.id)+'" value="'+esc(o.points??"")+'"></label>'+btn("Modifier les critères","edit-observable:"+o.id,"small")+'<div class="scale-line" data-scale="'+esc(o.id)+'">'+degreeScale(o)+'</div></div>').join("")+'</div><section class="sheet scale"><p id="points-total">'+esc(pointsTotal(t))+'</p></section>':'<div class="empty"><p>Choisis des compétences dans le catalogue par APSA, ou crée les tiennes. Tu peux aussi observer sans compétence.</p>'+btn("Ouvrir le catalogue APSA","catalog-apsa","primary")+'</div>')+
  '<div class="row" style="margin-top:18px">'+btn("Composer les groupes","tab:terrain")+btn("Observer","tab:observation","primary")+'</div>';
 },
@@ -971,7 +971,7 @@ const actions={
   actions.classes();
  },
  "archive-class"(id){const x=data.classes.find(x=>x.id===id);x.archived=!x.archived;save();render()},
- "new-trimester"(id){const c=cls();modal("Nouvelle évaluation",field("Activité (ex. Escalade, Volley-ball)","fname")+trimesterOptions(id),()=>{const name=input("fname");if(!name){toast("Donne un nom à l’évaluation.");return}const t={id:uid(),name,trimester:input("ftrimester"),folderId:null,observables:[],results:{},groups:[]};c.tables.push(t);activeTrimester=t.trimester||"unclassified";save();close();go("setup",{tableId:t.id})},{saveLabel:"Créer"})},
+ "new-trimester"(id){const c=cls();modal("Nouvelle évaluation",'<div class="notice ccf-notice"><p><b>Classe de Terminale ?</b> Pour une épreuve certificative (CCF) avec le barème des fiches du lycée, choisis plutôt l’épreuve CCF.</p>'+btn("Créer une épreuve CCF","new-ccf","primary small")+'</div>'+field("Activité (ex. Escalade, Volley-ball)","fname")+trimesterOptions(id),()=>{const name=input("fname");if(!name){toast("Donne un nom à l’évaluation.");return}const t={id:uid(),name,trimester:input("ftrimester"),folderId:null,observables:[],results:{},groups:[]};c.tables.push(t);activeTrimester=t.trimester||"unclassified";save();close();go("setup",{tableId:t.id})},{saveLabel:"Créer"})},
  "edit-table"(id){const c=cls(),t=c.tables.find(x=>x.id===id);modal("Renommer ou changer de trimestre",field("Nom de l’évaluation","fname",t.name)+trimesterOptions(t.trimester)+(c.folders.length?'<label class="field">Dossier<select id="ffolder"><option value="">Aucun</option>'+c.folders.map(f=>'<option value="'+esc(f.id)+'"'+(t.folderId===f.id?" selected":"")+'>'+esc(f.name)+'</option>').join("")+'</select></label>':""),()=>{const name=input("fname");if(!name)return;t.name=name;t.trimester=input("ftrimester");if($("ffolder"))t.folderId=input("ffolder")||null;save();close();render()})},
  "duplicate-table"(id){const c=cls(),t=c.tables.find(x=>x.id===id),copy=JSON.parse(JSON.stringify(t));copy.id=uid();copy.name=t.name+" (copie)";copy.results={};copy.groups.forEach(g=>{g.id=uid();g.comment="";g.levels={}});c.tables.push(copy);save();render();toast("Évaluation dupliquée sans les notes.")},
  "reuse-table"(id){
@@ -1050,7 +1050,7 @@ const actions={
   tt.results={};tt.groups.forEach(g=>{g.comment="";g.levels={}});save();render();
  },
  bilan(){go("bilan")},
- "new-ccf"(){newCcfForm()},
+ "new-ccf"(){close();activeTrimester="ccf";newCcfForm()},
  "ccf-open"(sid){observationStudentId=sid;go("ccf-student")},
  "ccf-back"(){go("ccf")},
  "ccf-sex"(sid,sex){const s=cls().students.find(x=>x.id===sid);if(!s)return;s.sex=s.sex===sex?null:sex;save();render()},
