@@ -5,7 +5,7 @@
 "use strict";
 const KEY="mon-classeur-prof-v1";
 const BACKUP_REMINDER_DAYS=14;
-const APP_VERSION=21;
+const APP_VERSION=22;
 const uid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
 const initial=()=>({version:1,year:"2026–2027",classes:[]});
 const $=id=>document.getElementById(id);
@@ -535,7 +535,7 @@ function ccfLive(t,st){
   html+='<div class="ccf-comp"><div class="ccf-comp-head"><span>'+esc(o.label)+' <small class="muted">/ '+fr(o.max)+'</small></span><b class="ccf-pts'+(o.pts==null?" empty":"")+'">'+ptsLabel(o.pts)+'</b></div>';
   if(c.kind==="auto"){html+='<p class="ccf-why">'+esc(o.why||"")+(o.pts!=null?' <span class="tag">calcul automatique</span>':"")+'</p>'}
   else{
-   const labels=c.kind==="cells"?(o.col!=null?c.cells.map(row=>fr(row[o.col])):null):c.ranges.map(([a,b])=>fr(a)+" à "+fr(b));
+   const labels=c.kind==="cells"?(o.cellLabels&&o.cellLabels.some(x=>x!=null)?o.cellLabels.map(x=>x==null?"":fr(x)):null):c.ranges.map(([a,b])=>fr(a)+" à "+fr(b));
    html+=ccfDegreeButtons(sid,c.k,o.deg,o.degAuto,labels);
    if(o.degAuto)html+='<p class="ccf-why"><span class="tag">degré proposé</span> '+esc(o.sugWhy||"")+' — touche un degré pour confirmer ou corriger.</p>';
    else if(o.sugWhy&&o.suggested)html+='<p class="ccf-why muted">Aide : '+esc(o.sugWhy)+' (degré '+o.suggested+' proposé).</p>';
