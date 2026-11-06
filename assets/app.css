@@ -424,3 +424,25 @@ tbody tr:nth-child(even) td{background:#fbfaf6}
 .resume-state{font-weight:500}
 .home-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:24px;padding:12px 16px;background:#fff;border-radius:var(--r);box-shadow:var(--relief);font-size:15px;color:var(--ink-soft)}
 @media(max-width:700px){.class-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* ---------- Bilan du trimestre ---------- */
+.bilan-help{margin:0 0 12px;max-width:820px}
+.bilan-table td,.bilan-table th{text-align:center;white-space:nowrap}
+.bilan-table td:first-child,.bilan-table th:first-child{text-align:left}
+.bilan-table .coef-row th{background:#eef1f4;color:var(--ink-soft);font-weight:600;font-size:14px}
+.bilan-table .coef-input{max-width:84px;margin:auto;text-align:center}
+.bilan-table .note-input{max-width:100px;margin:auto;text-align:center}
+.remark-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px;margin-top:12px}
+.remark-card{display:flex;flex-direction:column;gap:6px;padding:16px}
+.remark-class{margin-bottom:4px}
+.remark-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.remark-mean{font-size:22px;font-weight:700;color:var(--accent-dark)}
+.remark-notes{margin:0}
+.remark-tags{display:flex;flex-wrap:wrap;gap:6px}
+.remark-tag{min-height:36px;padding:4px 12px;border:1.5px solid var(--line-strong);border-radius:999px;background:#fff;color:var(--ink);font:inherit;font-size:14px;font-weight:500}
+.remark-tag[aria-pressed=true]{background:var(--accent-tint);border-color:var(--accent);color:var(--accent-dark);font-weight:700}
+.remark-text{min-height:104px;resize:vertical;font:inherit;line-height:1.4}
+.remark-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+@media print{.topbar,.remark-tags,.remark-foot .row,.seg,.crumbs .btn{display:none}}
+.remark-list .sheet+.sheet{margin-top:0}
+.remark-text{min-height:150px}

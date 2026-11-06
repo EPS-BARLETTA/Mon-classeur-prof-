@@ -5,7 +5,7 @@
 "use strict";
 const KEY="mon-classeur-prof-v1";
 const BACKUP_REMINDER_DAYS=14;
-const APP_VERSION=12;
+const APP_VERSION=13;
 const uid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
 const initial=()=>({version:1,year:"2026–2027",classes:[]});
 const $=id=>document.getElementById(id);
@@ -130,7 +130,7 @@ classes(){
 class(){
  const c=cls(),key=activeTrimester==="unclassified"?"":activeTrimester,current=c.tables.filter(t=>(t.trimester||"")===key);
  const tabs=Object.entries(trimesterLabels).map(([id,label])=>segBtn(id,label,c.tables.filter(t=>t.trimester===id).length)).join("")+(c.tables.some(t=>!t.trimester)?segBtn("unclassified","À classer",c.tables.filter(t=>!t.trimester).length):"");
- let html='<div class="crumbs">'+btn("← Mes classes","classes","quiet small")+'</div><div class="page-head"><div><h1>'+esc(c.name)+'</h1><p class="muted">'+plural(c.students.length,"élève")+'</p></div><div class="row">'+btn("Élèves","students")+btn("+ Nouvelle évaluation","new-trimester:"+key,"primary")+'</div></div>';
+ let html='<div class="crumbs">'+btn("← Mes classes","classes","quiet small")+'</div><div class="page-head"><div><h1>'+esc(c.name)+'</h1><p class="muted">'+plural(c.students.length,"élève")+'</p></div><div class="row">'+btn("Élèves","students")+btn("Bilan du trimestre","bilan")+btn("+ Nouvelle évaluation","new-trimester:"+key,"primary")+'</div></div>';
  if(!c.students.length)html+='<div class="notice"><p>Commence par ajouter tes élèves : importe un fichier CSV ou colle une liste.</p><div class="row">'+btn("Importer un CSV","import-csv","primary small")+btn("Coller une liste","paste-students","small")+'</div></div>';
  html+='<div class="seg" role="group" aria-label="Choisir un trimestre">'+tabs+'</div>';
  html+=current.length?'<div class="eval-list">'+current.map(evalRow).join("")+'</div>':'<div class="empty" style="margin-top:14px"><p>Aucune évaluation dans cette période.</p>'+btn("+ Nouvelle évaluation","new-trimester:"+key,"primary")+'</div>';
@@ -206,7 +206,8 @@ table(){
  (students.length?'<div class="tablewrap"><table><thead><tr><th>Élève</th>'+ind.map(o=>'<th>'+esc(o.name)+'</th>').join("")+'<th>Moyenne /4</th>'+(pts?'<th>Points</th>':"")+'<th>Note /20</th><th>Observation</th></tr></thead><tbody>'+students.map(s=>{
   const a=t.results[s.id]||{},m=degreeMean(ind,a);
   return '<tr><td>'+esc(s.name)+(STATUS[a.status]?' <span class="state '+a.status+'">'+STATUS[a.status]+'</span>':"")+'</td>'+ind.map(o=>'<td><div class="mini-degrees">'+[1,2,3,4].map(n=>'<button type="button" class="degree d'+n+'" aria-pressed="'+(a.levels?.[o.id]===n)+'" aria-label="'+esc(s.name)+', '+esc(o.name)+', degré '+n+'" data-action="level:'+esc(s.id)+':'+esc(o.id)+':'+n+'">'+n+'</button>').join("")+'</div></td>').join("")+'<td><b>'+(m||"–")+'</b></td>'+(pts?scoreCells(t,s.id):"")+'<td>'+noteField(t,s.id,a,"input")+'</td><td><input class="input" data-observation-student="'+esc(s.id)+'" value="'+esc(a.comment||"")+'" aria-label="Observation de '+esc(s.name)+'"></td></tr>'}).join("")+'</tbody></table></div>':noStudents());
-}
+},
+bilan(){return bilanPage()}
 };
 function scoreCells(t,sid){const s=computedScore(t,sid);return s.missing?'<td class="muted small-text">'+plural(s.missing,"compétence")+' à évaluer</td>':'<td>'+fr(s.earned)+' / '+fr(s.max)+'</td>'}
 const segBtn=(id,label,n)=>'<button type="button" data-action="select-trimester:'+id+'" aria-pressed="'+(activeTrimester===id)+'">'+label+'<b>'+n+'</b></button>';
@@ -282,21 +283,197 @@ function installNotice(){
 }
 /* Une couleur par espace : le prof sait où il est sans lire. */
 function accentFor(page){
- if(page==="class")return {T1:"blue",T2:"green",T3:"purple"}[activeTrimester]||"slate";
+ if(page==="class"||page==="bilan")return {T1:"blue",T2:"green",T3:"purple"}[activeTrimester]||"slate";
  if(page==="terrain"||page==="students")return "green";
  if(page==="table"||page==="storage")return "purple";
  if(page.startsWith("observation"))return "orange";
  return "blue";
 }
 function render(){
- const page=pages[view.page]&&(!["class","students"].includes(view.page)||cls())&&(!["setup","terrain","observation","observation-group","observation-individual","observation-student","table"].includes(view.page)||tab())?view.page:"classes";
+ const page=pages[view.page]&&(!["class","students","bilan"].includes(view.page)||cls())&&(!["setup","terrain","observation","observation-group","observation-individual","observation-student","table"].includes(view.page)||tab())?view.page:"classes";
  view.page=page;
  const open=[...document.querySelectorAll("details[data-keep][open]")].map(d=>d.dataset.keep);
  const pageKey=page+view.classId+view.tableId+observationStudentId+observationGroupId,y=scrollY;
- $("app").innerHTML='<div class="app"><header class="topbar"><button type="button" class="brand" data-action="home"><img src="assets/icon.svg" alt=""><span>Mon Classeur Prof</span></button><div class="topbar-right"><span class="status" id="status"></span><details class="menu"><summary class="btn small">Options</summary><div class="menu-list">'+btn("Accueil","home","small")+btn("Faire une sauvegarde","export-json","small")+btn("Restaurer une sauvegarde","import-json","small")+btn("Stockage","storage","small")+btn("Installer sur l’appareil","install-info","small")+btn("Confidentialité","privacy-info","small")+btn("Mettre à jour (version "+APP_VERSION+")","force-update","small")+'</div></details></div></header><main class="wrap accent-'+accentFor(page)+'">'+pages[page]()+'</main></div>';
+ $("app").innerHTML='<div class="app"><header class="topbar"><button type="button" class="brand" data-action="home"><img src="assets/icon.svg" alt=""><span>Mon Classeur Prof</span></button><div class="topbar-right"><span class="status" id="status"></span><details class="menu"><summary class="btn small">Options</summary><div class="menu-list">'+btn("Accueil","home","small")+btn("Faire une sauvegarde","export-json","small")+btn("Restaurer une sauvegarde","import-json","small")+btn("Stockage","storage","small")+btn("Installer sur l’appareil","install-info","small")+btn("Confidentialité","privacy-info","small")+btn("Mode admin","admin","small")+btn("Mettre à jour (version "+APP_VERSION+")","force-update","small")+'</div></details></div></header><main class="wrap accent-'+accentFor(page)+'">'+pages[page]()+'</main></div>';
  showStatus();
  document.querySelectorAll("details[data-keep]").forEach(d=>{if(open.includes(d.dataset.keep))d.open=true});
  if(pageKey!==lastPageKey){scrollTo(0,0);lastPageKey=pageKey}else scrollTo(0,y);
+}
+
+/* ---------- Bilan trimestriel ---------- */
+/* Rangé dans chaque classe : c.bilans.T1 = {coefs:{idÉvaluation:n}, overrides:{idÉlève:"note"}, remarks:{idÉlève:"texte"}, tags:{idÉlève:[…]}, classTags:[…], classRemark:""}.
+   Simple ajout de champs : les classeurs et sauvegardes existants restent lisibles sans migration. */
+const ADMIN_CODE="3946";
+function settings(){if(!data.settings||typeof data.settings!=="object")data.settings={};return data.settings}
+const remarksOn=()=>!!settings().remarques;
+const bilanTri=()=>trimesterLabels[activeTrimester]?activeTrimester:currentTrimester();
+function bilanOf(c,tri){
+ if(!c.bilans||typeof c.bilans!=="object")c.bilans={};
+ const b=c.bilans[tri]=c.bilans[tri]&&typeof c.bilans[tri]==="object"?c.bilans[tri]:{};
+ ["coefs","overrides","remarks","tags"].forEach(k=>{if(!b[k]||typeof b[k]!=="object")b[k]={}});
+ if(!Array.isArray(b.classTags))b.classTags=[];
+ if(typeof b.classRemark!=="string")b.classRemark="";
+ return b;
+}
+const bilanTables=(c,tri)=>c.tables.filter(t=>t.trimester===tri);
+function coefOf(b,t){const v=parseNote(b.coefs[t.id]);return v===null||v<0?1:v}
+/* Un élève absent ou dispensé n'est pas compté dans l'activité concernée. */
+function bilanNotes(c,tri,sid){
+ const b=bilanOf(c,tri);
+ return bilanTables(c,tri).map(t=>{const r=t.results[sid]||{};return {t,coef:coefOf(b,t),status:STATUS[r.status]?r.status:"",note:STATUS[r.status]?null:finalNote(t,sid)}});
+}
+function computedMean(c,tri,sid){
+ let sum=0,w=0;
+ bilanNotes(c,tri,sid).forEach(x=>{if(x.note!==null&&x.coef>0){sum+=x.note*x.coef;w+=x.coef}});
+ return w?Math.round(sum/w*100)/100:null;
+}
+function overrideOf(c,tri,sid){const o=parseNote(bilanOf(c,tri).overrides[sid]);return o!==null&&o>=0&&o<=20?o:null}
+function retainedMean(c,tri,sid){const o=overrideOf(c,tri,sid);return o!==null?o:computedMean(c,tri,sid)}
+function bilanStats(c,tri){
+ const n=c.students.length,means=c.students.map(s=>retainedMean(c,tri,s.id)).filter(x=>x!==null);
+ const mean=means.length?Math.round(means.reduce((x,y)=>x+y,0)/means.length*100)/100:null;
+ return {n,means,mean,html:'<div><strong>'+means.length+'/'+n+'</strong>élèves avec une moyenne</div><div><strong>'+(mean===null?"–":fr(mean))+'</strong>moyenne de classe</div><div><strong>'+(means.length?fr(Math.min(...means))+" à "+fr(Math.max(...means)):"–")+'</strong>moyenne min. à max.</div>'};
+}
+const STUDENT_TAGS=[["investi","Investi·e"],["discret","Discret·ète"],["progres","En progrès"],["comportement","Comportement à revoir"],["implication","Manque d’implication"],["arrive","Arrivé·e en cours de trimestre"]];
+const CLASS_TAGS=[["agreable","Agréable"],["travailleuse","Travailleuse"],["dissipee","Dissipée"],["heterogene","Résultats hétérogènes"]];
+const tagBtn=(target,k,label,on)=>'<button type="button" class="remark-tag" aria-pressed="'+on+'" data-action="bilan-tag:'+esc(target)+':'+k+'">'+label+'</button>';
+const countLabel=v=>plural(String(v||"").length,"caractère");
+function bilanPage(){
+ const c=cls(),tri=bilanTri(),b=bilanOf(c,tri),tables=bilanTables(c,tri),students=[...c.students].sort(byName),on=remarksOn();
+ const tabs=Object.entries(trimesterLabels).map(([id,label])=>'<button type="button" data-action="bilan-trimester:'+id+'" aria-pressed="'+(tri===id)+'">'+label+'<b>'+bilanTables(c,id).length+'</b></button>').join("");
+ let html='<div class="crumbs">'+btn("← "+esc(c.name),"open-class:"+c.id,"quiet small")+'</div><div class="page-head"><div><h1>Bilan du '+trimesterLabels[tri]+'</h1><p class="muted">'+esc(c.name)+', '+plural(tables.length,"évaluation")+'</p></div><div class="row">'+(tables.length&&students.length?btn("Exporter le bilan (CSV)","bilan-csv"):"")+'</div></div>';
+ html+='<div class="seg" role="group" aria-label="Choisir un trimestre" style="margin-bottom:14px">'+tabs+'</div>';
+ if(!students.length)return html+noStudents();
+ if(!tables.length)return html+'<div class="empty"><p>Aucune évaluation rangée dans ce trimestre. Pour en ajouter une, ouvre son menu ⋯ puis « Renommer ou changer de trimestre ».</p>'+btn("← Retour à la classe","open-class:"+c.id,"primary")+'</div>';
+ const st=bilanStats(c,tri);
+ html+='<div class="stats" id="bilan-stats">'+st.html+'</div>';
+ html+='<p class="muted small-text bilan-help">Le coefficient de chaque activité se règle dans la ligne grise (0 pour ne pas la compter). Un élève absent ou dispensé n’est pas compté dans l’activité concernée. « Moyenne retenue » permet de corriger la moyenne à la main ; vide, elle reprend la moyenne calculée.</p>';
+ html+='<div class="tablewrap bilan-table"><table><thead><tr><th>Élève</th>'+tables.map(t=>'<th>'+esc(t.name)+'</th>').join("")+'<th>Moyenne calculée</th><th>Moyenne retenue</th></tr><tr class="coef-row"><th>Coefficient</th>'+tables.map(t=>'<th><input class="input coef-input" type="number" inputmode="decimal" min="0" step=".5" data-bilan-coef="'+esc(t.id)+'" value="'+esc(b.coefs[t.id]??1)+'" aria-label="Coefficient de '+esc(t.name)+'"></th>').join("")+'<th></th><th></th></tr></thead><tbody>'+students.map(s=>{
+  const cells=bilanNotes(c,tri,s.id).map(x=>'<td>'+(x.status?'<span class="state '+x.status+'">'+STATUS[x.status]+'</span>':x.note===null?'<span class="muted">–</span>':fr(x.note))+'</td>').join("");
+  const m=computedMean(c,tri,s.id);
+  return '<tr><td>'+esc(s.name)+'</td>'+cells+'<td><b data-bilan-computed="'+esc(s.id)+'">'+(m===null?"–":fr(m))+'</b></td><td><input class="input note-input" type="number" inputmode="decimal" min="0" max="20" step=".01" data-bilan-override="'+esc(s.id)+'" value="'+esc(b.overrides[s.id]??"")+'" placeholder="'+(m===null?"":esc(fr(m)))+'" aria-label="Moyenne retenue de '+esc(s.name)+'"></td></tr>';
+ }).join("")+'</tbody></table></div>';
+ if(!on)return html;
+ html+='<div class="section-head"><h2>Appréciations pour le bulletin</h2><div class="row">'+btn("Proposer pour les appréciations vides","bilan-propose-all","primary")+'</div></div>';
+ html+='<p class="muted small-text bilan-help">Coche au besoin un ou deux repères, puis « Proposer ». Le texte reste modifiable et chaque nouvel appui propose une autre tournure.</p>';
+ html+='<section class="sheet remark-card remark-class"><div class="remark-head"><strong>Appréciation générale de la classe</strong></div><div class="remark-tags">'+CLASS_TAGS.map(([k,l])=>tagBtn("class",k,l,b.classTags.includes(k))).join("")+'</div><textarea class="input remark-text" data-bilan-class-remark="1" rows="3" placeholder="Appréciation de la classe…" aria-label="Appréciation générale de la classe">'+esc(b.classRemark)+'</textarea><div class="remark-foot"><span class="muted small-text" data-count="class">'+countLabel(b.classRemark)+'</span><div class="row">'+btn("Copier","bilan-copy:class","small quiet")+btn("Proposer","bilan-propose:class","small")+'</div></div></section>';
+ html+='<div class="remark-list">'+students.map(s=>{
+  const tags=b.tags[s.id]||[],m=retainedMean(c,tri,s.id);
+  const summary=bilanNotes(c,tri,s.id).map(x=>esc(x.t.name)+' '+(x.status?STATUS[x.status].toLowerCase():x.note===null?"–":fr(x.note))).join(" · ");
+  return '<section class="sheet remark-card"><div class="remark-head"><strong>'+esc(s.name)+'</strong><span class="remark-mean" data-bilan-mean="'+esc(s.id)+'">'+(m===null?"–":fr(m))+'</span></div><p class="muted small-text remark-notes">'+summary+'</p><div class="remark-tags">'+STUDENT_TAGS.map(([k,l])=>tagBtn(s.id,k,l,tags.includes(k))).join("")+'</div><textarea class="input remark-text" data-bilan-remark="'+esc(s.id)+'" rows="3" placeholder="Appréciation pour le bulletin…" aria-label="Appréciation de '+esc(s.name)+'">'+esc(b.remarks[s.id]||"")+'</textarea><div class="remark-foot"><span class="muted small-text" data-count="'+esc(s.id)+'">'+countLabel(b.remarks[s.id])+'</span><div class="row">'+btn("Copier","bilan-copy:"+s.id,"small quiet")+btn("Proposer","bilan-propose:"+s.id,"small")+'</div></div></section>';
+ }).join("")+'</div>';
+ return html;
+}
+/* Mise à jour ciblée pendant la saisie : le clavier reste ouvert sur iPad. */
+function refreshBilan(){
+ const c=cls();if(!c||view.page!=="bilan")return;const tri=bilanTri();
+ document.querySelectorAll("[data-bilan-computed]").forEach(el=>{const m=computedMean(c,tri,el.dataset.bilanComputed);el.textContent=m===null?"–":fr(m)});
+ document.querySelectorAll("[data-bilan-override]").forEach(el=>{const m=computedMean(c,tri,el.dataset.bilanOverride);el.placeholder=m===null?"":fr(m)});
+ document.querySelectorAll("[data-bilan-mean]").forEach(el=>{const m=retainedMean(c,tri,el.dataset.bilanMean);el.textContent=m===null?"–":fr(m)});
+ const box=$("bilan-stats");if(box)box.innerHTML=bilanStats(c,tri).html;
+}
+function exportBilanCsv(){
+ const c=cls(),tri=bilanTri(),b=bilanOf(c,tri),tables=bilanTables(c,tri),on=remarksOn();
+ const rows=[["Élève",...tables.map(t=>t.name+" (coef "+fr(coefOf(b,t))+")"),"Moyenne calculée","Moyenne retenue",...(on?["Appréciation"]:[])]];
+ [...c.students].sort(byName).forEach(s=>{const m=computedMean(c,tri,s.id),r=retainedMean(c,tri,s.id);rows.push([s.name,...bilanNotes(c,tri,s.id).map(x=>x.status?STATUS[x.status]:x.note===null?"":fr(x.note)),m===null?"":fr(m),r===null?"":fr(r),...(on?[b.remarks[s.id]||""]:[])])});
+ if(on&&b.classRemark)rows.push([],["Appréciation de la classe",b.classRemark]);
+ exportFile("bilan-"+safeName(c.name)+"-"+tri+"-"+today()+".csv","﻿"+rows.map(r=>r.map(csvCell).join(";")).join("\r\n"),"text/csv;charset=utf-8");
+}
+
+/* ---------- Propositions d'appréciation ---------- */
+/* Phrases écrites dans le style des appréciations du professeur ; aucune donnée ne quitte l'appareil. */
+function firstName(s){
+ const parts=String(s.name||"").trim().split(/\s+/).filter(Boolean),order=settings().nameOrder||"auto";
+ if(parts.length<2)return parts[0]||"";
+ if(order==="prenom-nom")return parts[0];
+ if(order==="nom-prenom")return parts[parts.length-1];
+ const upper=w=>/\p{L}{2}/u.test(w)&&w===w.toLocaleUpperCase("fr");
+ const rest=parts.filter(w=>!upper(w));
+ return rest.length&&rest.length<parts.length?rest.join(" "):parts[0];
+}
+function hashStr(x){let h=7;for(const ch of String(x))h=(h*31+ch.codePointAt(0))>>>0;return h}
+const proposalTurns={},lastProposal={};
+const tierOf=m=>m===null?null:m>=17.5?"A":m>=16?"B":m>=14?"C":m>=12?"D":m>=10?"E":"F";
+const apsaLabel=n=>/^\p{Lu}\p{Ll}/u.test(n)?n.charAt(0).toLocaleLowerCase("fr")+n.slice(1):n;
+function studentProposal(c,tri,s){
+ const b=bilanOf(c,tri),tags=b.tags[s.id]||[],has=k=>tags.includes(k),P=firstName(s)||"l’élève",G=(m,f)=>s.sex==="F"?f:m,il=G("il","elle");
+ const notes=bilanNotes(c,tri,s.id),m=retainedMean(c,tri,s.id),tier=tierOf(m),t3=tri==="T3";
+ const key=s.id+tri,turn=proposalTurns[key]=(proposalTurns[key]??-1)+1,seed=hashStr(key)+turn;
+ const pick=(list,k=0)=>list[(seed+k*7)%list.length];
+ if(m===null){
+  if(has("arrive"))return G("Arrivé","Arrivée")+" en cours de trimestre, "+P+" n’a pas pu être "+G("évalué","évaluée")+". "+(t3?"Je lui souhaite une bonne continuation.":"Je compte sur son implication pour aborder sereinement le prochain trimestre.");
+  if(notes.length&&notes.every(x=>x.status==="dispense"))return G("Élève dispensé","Élève dispensée")+" lors des évaluations ce trimestre.";
+  if(notes.some(x=>x.status))return G("Non évalué","Non évaluée")+" ce trimestre en raison de ses absences ou dispenses.";
+  return "Aucune note enregistrée ce trimestre.";
+ }
+ const parts=[];
+ if(has("arrive"))parts.push(G("Arrivé","Arrivée")+" en cours de trimestre, "+P+" n’a pas pu être "+G("évalué","évaluée")+" dans toutes les activités.");
+ const discretOpen=has("discret")&&"ABCD".includes(tier);
+ const OPEN={
+  A:["Un excellent trimestre pour "+P+".","D’excellents résultats ce trimestre pour "+P+".","Un excellent trimestre à tout point de vue.",...(t3?["Un excellent troisième trimestre pour "+P+", à l’image de son année menée avec rigueur et sérieux."]:[])],
+  B:["De très bons résultats ce trimestre.","Un très bon trimestre pour "+P+".",P+" obtient de très bons résultats ce trimestre."],
+  C:["De bons résultats ce trimestre.","Un bon trimestre pour "+P+".",P+" obtient de bons résultats ce trimestre."],
+  D:["Des résultats satisfaisants ce trimestre.","Ensemble satisfaisant.","Un trimestre satisfaisant pour "+P+"."],
+  E:["Des résultats convenables et largement perfectibles.","Des résultats justes satisfaisants pour "+P+" ce trimestre.","Un trimestre convenable, mais "+P+" peut viser mieux."],
+  F:["Un trimestre fragile.","Des résultats insuffisants ce trimestre.","Un trimestre difficile pour "+P+"."]
+ };
+ parts.push(discretOpen?G("Discret mais travailleur","Discrète mais travailleuse")+", "+P+" réalise "+{A:"un excellent",B:"un très bon",C:"un bon",D:"un"}[tier]+(t3?" troisième":"")+" trimestre"+(tier==="D"?" satisfaisant":"")+".":pick(OPEN[tier]));
+ const att=[];
+ if(has("progres"))att.push(pick(["Du mieux ce trimestre tant du point de vue de l’implication que du travail.","Des progrès réels se sont fait sentir au cours du trimestre."],1));
+ if(has("investi"))att.push(pick(["Très "+G("investi","investie")+" dans la matière, "+il+" fait preuve d’une participation active.","Le travail et la participation ont été sérieux et appliqués.","L’implication en cours est remarquable."],2));
+ if(has("comportement"))att.push(pick(["Attention cependant au comportement, qui reste largement perfectible.","Il faut canaliser cette énergie et la mettre au service de vos apprentissages.","Le comportement doit progresser pour prétendre à de meilleurs résultats."],3));
+ if(has("implication"))att.push(pick(["Les résultats auraient pu être bien meilleurs avec une plus grande implication en classe.","Il faudra s’impliquer davantage en classe : "+il+" en a les capacités.","Le manque d’implication en classe freine les progrès."],4));
+ if(has("discret")&&!discretOpen)att.push("Élève "+G("discret","discrète")+", "+P+" doit oser s’engager davantage dans les activités.");
+ const BASE={
+  A:["Le travail a été sérieux et appliqué.","Un travail de qualité et une participation active.","Le travail et la participation ont été sérieux et appliqués."],
+  B:["Le travail a été sérieux et appliqué.","Un travail sérieux et une participation active.","Le travail est rigoureux et la participation active."],
+  C:["Le travail et l’implication dans la matière sont sérieux.","La participation et l’implication en cours sont satisfaisantes.","Le travail est sérieux et appliqué."],
+  D:["Le travail est sérieux mais peut encore gagner en régularité.","Une implication plus constante permettrait de progresser.","Il reste une belle marge de progression dans la matière."],
+  E:["Une plus grande concentration en classe permettrait de progresser.","Il faudra s’impliquer davantage pour progresser.","Il reste une belle marge de progression : "+il+" en a les capacités."],
+  F:["Il faut s’investir davantage dans les situations d’apprentissage pour progresser.","L’engagement en cours doit nettement progresser.","Il faudra se mobiliser davantage et ne pas se décourager."]
+ };
+ if(!att.length&&!discretOpen)att.push(pick(BASE[tier],5));
+ parts.push(...att.slice(0,2));
+ const graded=notes.filter(x=>x.note!==null&&x.coef>0);
+ if(graded.length>1){
+  const low=graded.reduce((a,x)=>x.note<a.note?x:a);
+  if(low.note<10||low.note<=m-3){const A=apsaLabel(low.t.name);parts.push(pick(["Des difficultés en "+A+" ont pesé sur la moyenne trimestrielle.","Moins à l’aise en "+A+", "+il+" doit poursuivre ses efforts dans cette activité.","Il faudra continuer à travailler en "+A+" sans se démobiliser."],6))}
+ }
+ const neg=has("comportement")||has("implication");
+ const CLOSE=t3?{A:["Le bilan annuel est très positif. Félicitations.","Félicitations pour cette belle année."],B:["Le bilan annuel est très positif.","Le bilan annuel est très positif. Félicitations."],C:["Le bilan annuel est positif."],D:["Le bilan annuel est satisfaisant."],E:["Le bilan annuel reste perfectible."],F:["Il faudra se mobiliser davantage l’an prochain. Courage."]}
+  :{A:["Félicitations, poursuivez ainsi.","Félicitations."],B:["Poursuivez ainsi.","Félicitations, poursuivez ainsi."],C:["Poursuivez ainsi."],D:["Il faut poursuivre dans cette voie.","Poursuivez vos efforts."],E:["Il faut se mobiliser davantage au prochain trimestre."],F:["Réagissez !","Courage, il faut se ressaisir."]};
+ let close=pick(CLOSE[tier],8);
+ if(neg&&!t3&&"ABCD".includes(tier))close="Des efforts sont attendus au prochain trimestre.";
+ if(neg&&t3&&/Félicitations/.test(close))close="Le bilan annuel est positif.";
+ parts.push(close);
+ return parts.join(" ");
+}
+function classProposal(c,tri){
+ const b=bilanOf(c,tri),has=k=>b.classTags.includes(k),st=bilanStats(c,tri),tier=tierOf(st.mean)||"C",t3=tri==="T3",good="ABCD".includes(tier);
+ const key=c.id+tri,turn=proposalTurns[key]=(proposalTurns[key]??-1)+1,seed=hashStr(key)+turn,pick=(list,k=0)=>list[(seed+k*7)%list.length];
+ const qual=[has("agreable")&&"très agréable",has("travailleuse")&&"travailleuse"].filter(Boolean).join(" et ");
+ const qualG=qual.replace(/travailleuse$/,"travailleur");
+ const parts=[];
+ if(has("dissipee"))parts.push(pick([(has("agreable")?"Classe sympathique mais":"Classe")+" trop souvent dissipée, ce qui freine les apprentissages.","Un groupe aux capacités réelles mais dont l’agitation pénalise le travail en cours."]));
+ else if(t3){parts.push("Un trimestre à l’image de l’année scolaire, "+(good?"très satisfaisant":"perfectible")+" du point de vue du travail et de l’implication.");if(qual)parts.push("Un groupe classe "+qualG+" avec lequel il a été très intéressant de travailler.")}
+ else if(qual)parts.push(pick(["Classe "+qual+" avec laquelle je prends un réel plaisir à enseigner.","Un groupe classe "+qualG+" avec lequel il est très intéressant de travailler."],1));
+ else parts.push(pick(good?["Une classe sérieuse et impliquée dans la matière.","Un groupe classe sérieux dans l’ensemble."]:["Une classe qui doit se mobiliser davantage.","Un groupe qui doit s’impliquer davantage dans la matière."],2));
+ if(has("heterogene"))parts.push("Les résultats restent hétérogènes : certains élèves doivent s’impliquer davantage.");
+ if(!t3)parts.push(has("dissipee")||!good?"Des efforts sont attendus au prochain trimestre.":"Poursuivez ainsi.");
+ return parts.join(" ");
+}
+function setRemark(target,text){
+ const c=cls(),b=bilanOf(c,bilanTri());
+ if(target==="class")b.classRemark=text;else b.remarks[target]=text;
+ const el=document.querySelector(target==="class"?"[data-bilan-class-remark]":'[data-bilan-remark="'+CSS.escape(target)+'"]');if(el)el.value=text;
+ const n=document.querySelector('[data-count="'+CSS.escape(target)+'"]');if(n)n.textContent=countLabel(text);
+}
+function adminPanel(){
+ const order=settings().nameOrder||"auto",opt=(v,l)=>'<option value="'+v+'"'+(order===v?" selected":"")+'>'+l+'</option>';
+ modal("Réglages admin",'<label class="check"><input type="checkbox" id="fremarques"'+(remarksOn()?" checked":"")+'>Appréciations pour le bulletin dans le bilan du trimestre</label><label class="field">Prénom utilisé dans les appréciations<select id="fnameorder">'+opt("auto","Automatique (le NOM en majuscules est ignoré)")+opt("prenom-nom","Listes au format Prénom Nom")+opt("nom-prenom","Listes au format Nom Prénom")+'</select></label><p class="muted small-text">Le bilan chiffré (moyennes et coefficients) reste toujours disponible. Ce réglage n’affiche ou ne masque que la partie appréciations ; les textes déjà écrits sont conservés.</p>',()=>{
+  settings().remarques=$("fremarques").checked;settings().nameOrder=input("fnameorder")||"auto";
+  save();close();render();toast(remarksOn()?"Appréciations activées.":"Appréciations masquées.");
+ },{saveLabel:"Enregistrer"});
 }
 
 /* ---------- Catalogue APSA et critères ---------- */
@@ -563,11 +740,20 @@ document.addEventListener("input",e=>{
  if(d.observationGroup){const g=tab()?.groups.find(x=>x.id===d.observationGroup);if(g){g.comment=e.target.value;saveSoon()}}
  else if(d.observationStudent)updateResult(d.observationStudent,r=>{r.comment=e.target.value},true);
  else if(d.observationNote)updateResult(d.observationNote,r=>{r.note=e.target.value},true);
+ else if(d.bilanRemark){setRemark(d.bilanRemark,e.target.value);saveSoon()}
+ else if(d.bilanClassRemark){setRemark("class",e.target.value);saveSoon()}
+ else if(d.bilanOverride||d.bilanCoef){const c=cls(),b=bilanOf(c,bilanTri());if(d.bilanOverride)b.overrides[d.bilanOverride]=e.target.value;else b.coefs[d.bilanCoef]=e.target.value;saveSoon();refreshBilan()}
  else if(d.observablePoints){const t=tab(),o=t?.observables.find(x=>x.id===d.observablePoints);if(o){o.points=e.target.value;saveSoon();const el=$("points-total");if(el)el.textContent=pointsTotal(t);const line=document.querySelector('[data-scale="'+CSS.escape(o.id)+'"]');if(line)line.innerHTML=degreeScale(o)}}
 });
 document.addEventListener("change",e=>{
  const d=e.target.dataset;
  if(d.observationNote){const n=parseNote(e.target.value);if(e.target.value!==""&&(n===null||n<0||n>20)){e.target.value="";updateResult(d.observationNote,r=>{r.note=""});toast("La note doit être comprise entre 0 et 20.")}return}
+ if(d.bilanOverride||d.bilanCoef){
+  const c=cls(),b=bilanOf(c,bilanTri()),v=e.target.value,n=parseNote(v),bad=v!==""&&(n===null||n<0||(d.bilanOverride&&n>20));
+  if(bad){if(d.bilanOverride){e.target.value="";b.overrides[d.bilanOverride]=""}else{e.target.value=1;b.coefs[d.bilanCoef]=1}toast(d.bilanOverride?"La moyenne doit être comprise entre 0 et 20.":"Le coefficient doit être positif ou nul.")}
+  else if(d.bilanCoef&&v==="")b.coefs[d.bilanCoef]=1;
+  save();refreshBilan();return;
+ }
  if(e.target.id==="apsa-ref-level"||e.target.id==="apsa-select"){
   const level=input("apsa-ref-level"),sel=$("apsa-select");
   if(e.target.id==="apsa-ref-level"){const apsa=apsaChoice(level,sel.value);sel.innerHTML=apsaSelectOptions(level,apsa);sel.value=apsa}
@@ -699,6 +885,32 @@ const actions={
   if(!confirm("Dernière confirmation : effacer les observations de « "+tt.name+" » ? Les élèves et les groupes sont conservés."))return;
   tt.results={};tt.groups.forEach(g=>{g.comment="";g.levels={}});save();render();
  },
+ bilan(){go("bilan")},
+ "bilan-trimester"(id){activeTrimester=id;render()},
+ "bilan-csv"(){exportBilanCsv()},
+ "bilan-tag"(target,k,el){
+  const b=bilanOf(cls(),bilanTri()),list=target==="class"?b.classTags:(b.tags[target]=b.tags[target]||[]),i=list.indexOf(k);
+  if(i<0)list.push(k);else list.splice(i,1);
+  save();el.setAttribute("aria-pressed",String(i<0));
+ },
+ "bilan-propose"(target){
+  const c=cls(),tri=bilanTri(),b=bilanOf(c,tri),current=target==="class"?b.classRemark:b.remarks[target]||"";
+  const s=c.students.find(x=>x.id===target);if(target!=="class"&&!s)return;
+  if(current.trim()&&current!==lastProposal[target]&&!confirm("Remplacer l’appréciation déjà écrite par une proposition ?"))return;
+  const text=target==="class"?classProposal(c,tri):studentProposal(c,tri,s);
+  lastProposal[target]=text;setRemark(target,text);save();
+ },
+ "bilan-propose-all"(){
+  const c=cls(),tri=bilanTri(),b=bilanOf(c,tri);let n=0;
+  [...c.students].sort(byName).forEach(s=>{if((b.remarks[s.id]||"").trim())return;const text=studentProposal(c,tri,s);lastProposal[s.id]=text;b.remarks[s.id]=text;n++});
+  save();render();toast(n?plural(n,"appréciation")+" "+(n>1?"proposées":"proposée")+". Relis-les avant de les copier.":"Toutes les appréciations sont déjà écrites.");
+ },
+ async "bilan-copy"(target){
+  const b=bilanOf(cls(),bilanTri()),text=target==="class"?b.classRemark:b.remarks[target]||"";
+  if(!text.trim()){toast("Rien à copier.");return}
+  try{await navigator.clipboard.writeText(text);toast("Appréciation copiée.")}catch{toast("Copie impossible : sélectionne le texte puis copie-le.")}
+ },
+ admin(){modal("Mode admin",field("Code admin","fadmin","","password",'inputmode="numeric" autocomplete="off"'),()=>{if(input("fadmin")!==ADMIN_CODE){toast("Code incorrect.");const f=$("fadmin");if(f){f.value="";f.focus()}return}close();adminPanel()},{saveLabel:"Valider"})},
  "import-json"(){$("import").click()},
  "import-csv"(){$("csv-import").click()}
 };
