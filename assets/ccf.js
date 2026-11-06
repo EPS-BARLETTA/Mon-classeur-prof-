@@ -200,7 +200,8 @@ S["step"]={
  afl3:{mode:"choice",items:[{k:"observateur",label:"Observateur-aide",desc:"observateur"},{k:"coach",label:"Coach-conseil",desc:"coach"}]}
 };
 
-const REPARTITIONS={"4-4":{label:"AFL2 4 pts · AFL3 4 pts",c2:2,c3:2},"6-2":{label:"AFL2 6 pts · AFL3 2 pts",c2:3,c3:1},"2-6":{label:"AFL2 2 pts · AFL3 6 pts",c2:1,c3:3}};
+/* Choix de l'élève : points AFL2 - AFL3 (coefficient 1, 2 ou 3 sur la note de degré /2). */
+const REPARTITIONS={"2-6":{label:"2 - 6",long:"AFL2 sur 2 · AFL3 sur 6",c2:1,c3:3},"4-4":{label:"4 - 4",long:"AFL2 sur 4 · AFL3 sur 4",c2:2,c3:2},"6-2":{label:"6 - 2",long:"AFL2 sur 6 · AFL3 sur 2",c2:3,c3:1}};
 const DEG_PTS=[0.5,1,1.5,2];
 /* Calcul complet pour un élève. r = {v, d, p, rep, role} ; sex = "F" | "M" | "". */
 function evaluate(id,r,sex){
