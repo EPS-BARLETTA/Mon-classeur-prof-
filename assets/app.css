@@ -527,3 +527,4 @@ tbody tr:nth-child(even) td{background:#fbfaf6}
 .ccf-preview{display:block;min-height:20px;margin-top:3px;font-size:14px;font-weight:600;color:var(--accent-dark);text-align:center}
 .ccf-bad{color:var(--red)}
 .ccf-parts{margin:6px 0 0 18px;padding:0;font-size:15px;color:var(--ink-soft)}
+.ccf-platform tr.incomplete td{background:#fff8e6}.ccf-platform td:nth-child(2),.ccf-platform th:nth-child(2){text-align:left}

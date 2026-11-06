@@ -5,7 +5,7 @@
 "use strict";
 const KEY="mon-classeur-prof-v1";
 const BACKUP_REMINDER_DAYS=14;
-const APP_VERSION=18;
+const APP_VERSION=19;
 const uid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
 const initial=()=>({version:1,year:"2026–2027",classes:[]});
 const $=id=>document.getElementById(id);
@@ -262,7 +262,7 @@ function evalHead(){
  const c=cls(),t=tab(),p=view.page;
  if(isCcf(t)){
   const act=p==="ccf-table"?"ccf-table":p==="ccf-bareme"?"ccf-bareme":"ccf",it=(id,label)=>'<button type="button" data-action="tab:'+id+'"'+(act===id?' aria-current="page"':"")+'>'+label+'</button>';
-  return '<header class="eval-head"><div class="eval-title"><div class="crumbs">'+btn("← "+esc(c.name),"open-class:"+c.id,"quiet small")+'</div><h1>'+esc(t.name)+'</h1><p class="eval-sub">Épreuve CCF · '+esc(ccfSpec(t).name)+' · '+esc(ccfSpec(t).ca)+'</p></div><nav class="tabs" aria-label="Étapes de l’épreuve">'+it("ccf","Saisie")+it("ccf-table","Récapitulatif")+it("ccf-bareme","Barème")+'</nav></header>';
+  return '<header class="eval-head"><div class="eval-title"><div class="crumbs">'+btn("← "+esc(c.name),"open-class:"+c.id,"quiet small")+'</div><h1>'+esc(t.name)+'</h1><p class="eval-sub">Épreuve CCF · '+esc(ccfSpec(t).name)+' · '+esc(ccfSpec(t).ca)+'</p></div><nav class="tabs" aria-label="Étapes de l’épreuve">'+it("ccf","Saisie")+it("ccf-table","Bilan")+it("ccf-bareme","Barème")+'</nav></header>';
  }
  const active=p==="setup"?"setup":p==="terrain"?"terrain":p==="table"?"table":"observation";
  const item=(id,label)=>'<button type="button" data-action="tab:'+id+'"'+(active===id?' aria-current="page"':"")+'>'+label+'</button>';
@@ -575,6 +575,24 @@ function ccfField(sid,f,value){
  const prev=f.type==="time"?'<small class="ccf-preview" data-ccf-preview="'+esc(f.k)+'">'+ccfPreview(f,value)+'</small>':"";
  return '<label class="field">'+esc(f.label)+'<input class="input" '+common+' value="'+esc(value??"")+'" placeholder="'+esc(f.ph||"")+'" inputmode="decimal" enterkeyhint="next" autocomplete="off">'+prev+'</label>';
 }
+/* Nom et prénom séparés pour la plateforme : même règle que pour les appréciations (NOM en majuscules, ou réglage admin). */
+function splitName(s){
+ const parts=String(s.name||"").trim().split(/\s+/).filter(Boolean),first=firstName(s);
+ if(parts.length<2)return {nom:parts[0]||"",prenom:""};
+ const fp=first.split(/\s+/);let i=-1;
+ for(let k=0;k+fp.length<=parts.length;k++)if(parts.slice(k,k+fp.length).join(" ")===first){i=k;break}
+ return i<0?{nom:parts.slice(1).join(" "),prenom:parts[0]}:{nom:[...parts.slice(0,i),...parts.slice(i+fp.length)].join(" "),prenom:first};
+}
+function ccfPlatformRows(t,c){
+ const r2=x=>x==null?"":fr(Math.round(x*100)/100);
+ return [...c.students].sort(byName).map(s=>{const r=t.results[s.id]||{},e=ccfEval(t,s.id,c),out=STATUS[r.status],n=splitName(s);
+  return {s,nom:n.nom,prenom:n.prenom,out,afl1:out?"":r2(e.afl1pts),choix:e.rep,choixAuto:e.repAuto,afl2:out?"":r2(e.afl2pts),afl2max:2*e.R.c2,afl3:out?"":r2(e.afl3pts),afl3max:2*e.R.c3,note:out?"":r2(e.note),complete:!out&&e.note!=null}});
+}
+function exportCcfPlatform(){
+ const c=cls(),t=tab(),rows=[["Nom","Prénom","AFL1 /12","Choix AFL2 - AFL3","AFL2 sur","AFL3 sur","AFL2","AFL3","Total /20","Remarque"]];
+ ccfPlatformRows(t,c).forEach(x=>rows.push([x.nom,x.prenom,x.afl1,x.choix.replace("-"," - "),x.afl2max,x.afl3max,x.afl2,x.afl3,x.note,x.out||(x.complete?"":"À compléter")]));
+ exportFile("plateforme-"+safeName(c.name)+"-"+safeName(t.name)+"-"+today()+".csv","\uFEFF"+rows.map(r=>r.map(csvCell).join(";")).join("\r\n"),"text/csv;charset=utf-8");
+}
 const ccfPages={
 "ccf"(){
  const c=cls(),t=tab(),sp=ccfSpec(t),students=[...c.students].sort(byName);
@@ -609,7 +627,10 @@ const ccfPages={
  const c=cls(),t=tab(),sp=ccfSpec(t),students=[...c.students].sort(byName);
  const evals=students.map(s=>({s,r:t.results[s.id]||{},e:ccfEval(t,s.id,c)})),notes=evals.map(x=>STATUS[x.r.status]?null:x.e.note).filter(n=>n!=null);
  const mean=notes.length?fr(Math.round(notes.reduce((a,b)=>a+b,0)/notes.length*100)/100):"–";
- return evalHead()+'<div class="page-head"><h2>Récapitulatif de l’épreuve</h2><div class="row">'+btn("Exporter (CSV)","ccf-csv")+'</div></div><div class="stats"><div><strong>'+notes.length+'/'+students.length+'</strong>élèves notés</div><div><strong>'+mean+'</strong>moyenne</div><div><strong>'+(notes.length?fr(Math.min(...notes))+" à "+fr(Math.max(...notes)):"–")+'</strong>note min. à max.</div></div>'+
+ const plat=ccfPlatformRows(t,c),missing=plat.filter(x=>!x.complete&&!x.out).length;
+ return evalHead()+'<div class="page-head"><div><h2>Bilan pour la plateforme</h2><p class="muted small-text">Nom, prénom, AFL1, choix AFL2-AFL3, AFL2, AFL3 et total, par ordre alphabétique.'+(missing?' '+plural(missing,"élève")+' à compléter.':"")+'</p></div><div class="row">'+btn("Exporter pour la plateforme (CSV)","ccf-platform","primary")+btn("Export détaillé (CSV)","ccf-csv")+'</div></div>'+
+ (students.length?'<div class="tablewrap ccf-table ccf-platform"><table><thead><tr><th>Nom</th><th>Prénom</th><th>AFL1 /12</th><th>Choix AFL2-AFL3</th><th>AFL2</th><th>AFL3</th><th>Total /20</th></tr></thead><tbody>'+plat.map(x=>'<tr'+(x.complete||x.out?"":' class="incomplete"')+'><td><button type="button" class="linkish" data-action="ccf-open:'+esc(x.s.id)+'">'+esc(x.nom)+'</button></td><td>'+esc(x.prenom)+'</td>'+(x.out?'<td colspan="5"><span class="state '+esc(t.results[x.s.id].status)+'">'+x.out+'</span></td>':'<td>'+(x.afl1||"–")+'</td><td>'+x.choix.replace("-"," - ")+(x.choixAuto?' <small class="muted">(par défaut)</small>':"")+'</td><td>'+(x.afl2||"–")+' <small>/'+x.afl2max+'</small></td><td>'+(x.afl3||"–")+' <small>/'+x.afl3max+'</small></td><td><b>'+(x.note||"–")+'</b></td>')+'</tr>').join("")+'</tbody></table></div>':"")+
+ '<div class="section-head"><h2>Détail de l’épreuve</h2></div><div class="stats"><div><strong>'+notes.length+'/'+students.length+'</strong>élèves notés</div><div><strong>'+mean+'</strong>moyenne</div><div><strong>'+(notes.length?fr(Math.min(...notes))+" à "+fr(Math.max(...notes)):"–")+'</strong>note min. à max.</div></div>'+
  (students.length?'<div class="tablewrap ccf-table"><table><thead><tr><th>Élève</th>'+sp.afl1.map(o=>'<th>'+esc(o.label)+' <small>/'+fr(o.max)+'</small></th>').join("")+'<th>AFL1 /12</th><th>Choix AFL2 - AFL3</th><th>AFL2</th><th>AFL3</th><th>Note /20</th></tr></thead><tbody>'+evals.map(({s,r,e})=>{
   const out=STATUS[r.status];
   return '<tr><td><button type="button" class="linkish" data-action="ccf-open:'+esc(s.id)+'">'+esc(s.name)+'</button>'+(out?' <span class="state '+r.status+'">'+out+'</span>':"")+'</td>'+e.afl1.map(o=>'<td>'+ptsLabel(o.pts)+'</td>').join("")+'<td><b>'+ptsLabel(e.afl1pts)+'</b></td><td>'+e.rep.replace("-"," - ")+'</td><td>'+ptsLabel(e.afl2pts==null?null:Math.round(e.afl2pts*100)/100)+' <small>/'+2*e.R.c2+'</small></td><td>'+ptsLabel(e.afl3pts==null?null:Math.round(e.afl3pts*100)/100)+' <small>/'+2*e.R.c3+'</small>'+(e.role&&sp.afl3.items.length>1?' <small>'+esc(sp.afl3.items.find(x=>x.k===e.role)?.label||"")+'</small>':"")+'</td><td><b>'+(out?"–":ptsLabel(e.note))+'</b></td></tr>'}).join("")+'</tbody></table></div>':noStudents());
@@ -1061,6 +1082,7 @@ const actions={
  "ccf-deg"(sid,k,n){const num=Number(n);ccfWrite(sid,cc=>{cc.d[k]=cc.d[k]===num?null:num;delete cc.p[k]});patchCcf()},
  "ccf-pts"(sid,k,x){ccfWrite(sid,cc=>{cc.p[k]=x});patchCcf()},
  "ccf-csv"(){exportCcfCsv()},
+ "ccf-platform"(){exportCcfPlatform()},
  "bilan-trimester"(id){activeTrimester=id;render()},
  "bilan-csv"(){exportBilanCsv()},
  "bilan-tag"(target,k,el){
