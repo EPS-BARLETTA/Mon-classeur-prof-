@@ -568,3 +568,27 @@ tbody tr:nth-child(even) td{background:#fbfaf6}
 .pf-total{grid-column:1/-1}
 }
 .pf-item[open]>summary .pf-tag.out{color:#46586d}
+
+/* Bilan plateforme : cases de couleur */
+.pf-row{display:grid;gap:10px}
+.pf-row+.pf-row{margin-top:10px}
+.pf-row-top{grid-template-columns:2fr 1fr}
+.pf-row-afl{grid-template-columns:repeat(3,minmax(0,1fr))}
+.pf-box{border-width:3px}
+.pf-box strong{font-size:34px}
+.pf-big-name{font-weight:800;letter-spacing:.02em}
+.pf-c-name{background:#e4eef8;border-color:#1c5fa6}
+.pf-c-name span{color:#134680}
+.pf-c-name strong{font-size:28px;font-weight:500}
+.pf-c-choice{background:#efe7f7;border-color:#7647a4}
+.pf-c-choice span{color:#5f3786}
+.pf-c-afl1{background:#fcebdf;border-color:#b8521f}
+.pf-c-afl1 span{color:#96421a}
+.pf-c-afl2{background:#e1f2ed;border-color:#0e7a63}
+.pf-c-afl2 span{color:#0a5e4c}
+.pf-c-afl3{background:#fff6d1;border-color:#b99400}
+.pf-c-afl3 span{color:#6b5300}
+@media(max-width:700px){.pf-row-top{grid-template-columns:1fr}
+.pf-row-afl{grid-template-columns:1fr 1fr 1fr}
+.pf-box strong{font-size:26px}
+}
