@@ -5,7 +5,7 @@
 "use strict";
 const KEY="mon-classeur-prof-v1";
 const BACKUP_REMINDER_DAYS=14;
-const APP_VERSION=17;
+const APP_VERSION=18;
 const uid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
 const initial=()=>({version:1,year:"2026–2027",classes:[]});
 const $=id=>document.getElementById(id);
@@ -495,9 +495,9 @@ function ccfEval(t,sid,c){c=c||classOfTable(t);const st=c?.students.find(s=>s.id
 function ccfWrite(sid,fn,later){updateResult(sid,r=>{if(!r.ccf||typeof r.ccf!=="object")r.ccf={};["v","d","p"].forEach(k=>{if(!r.ccf[k]||typeof r.ccf[k]!=="object")r.ccf[k]={}});fn(r.ccf)},later)}
 const ptsLabel=n=>n==null?"–":fr(n);
 const pointSteps=(a,b)=>{const out=[];for(let x=a;x<=b+1e-9;x+=0.25)out.push(Math.round(x*100)/100);return out};
-function ccfDescBlock(t,key,keep){
+function ccfDescBlock(t,key,keep,title){
  const list=CCF_DESC[t.ccf.apsa]?.[key];if(!list)return "";
- return '<details class="criteria" data-keep="'+esc(keep)+'"><summary>Repères des degrés</summary>'+list.map((txt,i)=>'<div class="criterion c'+(i+1)+'"><b>'+(i+1)+'</b><span>'+esc(txt)+'</span></div>').join("")+'<p class="criteria-note">Repères issus de la fiche certificative de l’épreuve.</p></details>';
+ return '<details class="criteria" data-keep="'+esc(keep)+'"><summary>Repères des degrés'+(title?" · "+esc(title):"")+'</summary>'+list.map((txt,i)=>'<div class="criterion c'+(i+1)+'"><b>'+(i+1)+'</b><span>'+esc(txt)+'</span></div>').join("")+'<p class="criteria-note">Repères issus de la fiche certificative de l’épreuve.</p></details>';
 }
 function ccfDegreeButtons(sid,k,deg,auto,labels){
  return '<div class="ccf-degrees">'+[1,2,3,4].map(n=>'<button type="button" class="ccf-deg d'+n+(auto&&deg===n?" auto":"")+'" aria-pressed="'+(deg===n)+'" data-action="ccf-deg:'+esc(sid)+':'+k+':'+n+'" aria-label="Degré '+n+'">Degré '+n+(labels?.[n-1]!=null?'<small>'+labels[n-1]+'</small>':"")+'</button>').join("")+'</div>';
@@ -506,10 +506,10 @@ function ccfDegreeButtons(sid,k,deg,auto,labels){
 function ccfCalc(e,sp){
  const out={},f=fr;
  out.afl1=e.afl1pts!=null?(e.afl1.length>1?e.afl1.map(o=>f(o.pts)).join(" + ")+" = ":"")+f(e.afl1pts)+" / 12":"";
- if(e.afl2pts!=null){const pts=e.a2.map(o=>o.pts),m=pts.reduce((a,b)=>a+b,0)/pts.length;out.afl2=(pts.length>1?"("+pts.map(f).join(" + ")+") ÷ "+pts.length+" = "+f(Math.round(m*100)/100):"Degré "+e.a2[0].deg+" = "+f(m))+" sur 2 × "+e.R.c2+" = "+f(Math.round(e.afl2pts*100)/100)+" / "+2*e.R.c2}
+ if(e.afl2pts!=null){const pts=e.a2.map(o=>o.pts),m=pts.reduce((a,b)=>a+b,0)/pts.length;out.afl2="Niveau "+e.a2[0].deg+" (choix "+e.rep.replace("-"," - ")+") → "+f(e.afl2pts)+" / "+2*e.R.c2}
  if(e.afl3pts!=null){
   if(sp.afl3.mode==="weighted"){const m=e.a3.reduce((s,o)=>s+o.pts*o.weight,0);out.afl3=e.a3.map(o=>f(o.pts)+" × "+f(o.weight)).join(" + ")+" = "+f(Math.round(m*1000)/1000)+" sur 2 × "+e.R.c3+" = "+f(Math.round(e.afl3pts*100)/100)+" / "+2*e.R.c3}
-  else{const r=e.a3.find(o=>o.k===e.role);out.afl3=(sp.afl3.items.length>1?r.label+" : ":"")+"degré "+r.deg+" = "+f(r.pts)+" sur 2 × "+e.R.c3+" = "+f(e.afl3pts)+" / "+2*e.R.c3}
+  else{const r=e.a3.find(o=>o.k===e.role);out.afl3=(sp.afl3.items.length>1?r.label+" : ":"")+"niveau "+r.deg+" (choix "+e.rep.replace("-"," - ")+") → "+f(e.afl3pts)+" / "+2*e.R.c3}
  }
  out.total=e.note!=null?f(e.afl1pts)+" + "+f(Math.round(e.afl2pts*100)/100)+" + "+f(Math.round(e.afl3pts*100)/100)+" = "+f(e.note)+" / 20":"";
  return out;
@@ -556,7 +556,7 @@ function ccfLive(t,st){
    h+='<div class="ccf-comp'+(mode==="choice"&&items.length>1&&!retained?" ccf-dim":"")+'"><div class="ccf-comp-head"><span>'+esc(o.label)+(retained?' <span class="tag">rôle retenu</span>':"")+'</span><b class="ccf-pts'+(o.pts==null?" empty":"")+'">'+(o.pts==null?"–":fr(o.pts*f))+'</b></div>'+ccfDegreeButtons(sid,o.k,o.deg,o.degAuto,CCFX.DEG_PTS.map(x=>fr(Math.round(x*f*100)/100)+" pt"));
    if(o.degAuto)h+='<p class="ccf-why"><span class="tag">degré proposé</span> '+esc(o.why)+' — touche un degré pour confirmer ou corriger.</p>';
    else if(o.why)h+='<p class="ccf-why muted">'+esc(o.why)+(o.suggested?' (degré '+o.suggested+' proposé)':"")+'</p>';
-   h+=ccfDescBlock(t,it.desc,"ccf:"+o.k)+'</div>';
+   h+=(it.parts?'<ul class="ccf-parts">'+it.parts.map(p=>'<li>'+esc(p.label)+'</li>').join("")+'</ul>'+it.parts.map(p=>ccfDescBlock(t,p.desc,"ccf:"+p.k,p.label)).join(""):ccfDescBlock(t,it.desc,"ccf:"+o.k))+'</div>';
   });
   return h+'</section>';
  };
@@ -618,9 +618,9 @@ const ccfPages={
  const t=tab(),sp=ccfSpec(t),D=CCF_DESC[t.ccf.apsa]||{};
  const descTable=key=>D[key]?'<div class="ccf-desc-grid">'+D[key].map((x,i)=>'<div class="criterion c'+(i+1)+'"><b>'+(i+1)+'</b><span>'+esc(x)+'</span></div>').join("")+'</div>':"";
  const how=c=>c.kind==="auto"?"Calculé automatiquement à partir des saisies du jour.":c.kind==="cells"?"Le jury choisit le degré ; la case du barème dépend des saisies du jour : "+c.cells.map((row,i)=>"degré "+(i+1)+" : "+row.map(fr).join(" / ")).join(" ; ")+".":"Le jury choisit le degré puis la note dans l’empan : "+c.ranges.map(([a,b],i)=>"degré "+(i+1)+" : "+fr(a)+" à "+fr(b)).join(" ; ")+".";
- return evalHead()+'<section class="sheet"><h2>'+esc(sp.name)+' · '+esc(sp.ca)+'</h2><p>'+esc(sp.epreuve)+'</p><p class="muted small-text">AFL1 sur 12 points. AFL2 et AFL3 sur 8 points, répartis au choix de l’élève : 4/4, 6/2 ou 2/6 (degrés 1 à 4 = 0,5 / 1 / 1,5 / 2 points, multipliés par 1, 2 ou 3).</p></section>'+
+ return evalHead()+'<section class="sheet"><h2>'+esc(sp.name)+' · '+esc(sp.ca)+'</h2><p>'+esc(sp.epreuve)+'</p><p class="muted small-text">AFL1 sur 12 points. AFL2 et AFL3 sur 8 points, répartis au choix de l’élève : 4/4, 6/2 ou 2/6 (un seul niveau par AFL, sans intermédiaire : sur 2 = 0,5 / 1 / 1,5 / 2 ; sur 4 = 1 / 2 / 3 / 4 ; sur 6 = 1,5 / 3 / 4,5 / 6).</p></section>'+
  '<div class="section-head"><h2>AFL1</h2></div>'+sp.afl1.map(c=>'<section class="sheet ccf-bareme"><h3>'+esc(c.label)+' <small class="muted">/ '+fr(c.max)+'</small></h3><p class="muted small-text">'+esc(how(c))+'</p>'+(c.desc?descTable(c.desc):"")+'</section>').join("")+
- '<div class="section-head"><h2>AFL2</h2></div>'+sp.afl2.map(c=>'<section class="sheet ccf-bareme"><h3>'+esc(c.label)+'</h3>'+descTable(c.desc)+'</section>').join("")+
+ '<div class="section-head"><h2>AFL2 · un seul niveau</h2></div>'+sp.afl2.map(c=>c.parts?c.parts.map(p=>'<section class="sheet ccf-bareme"><h3>'+esc(p.label)+'</h3>'+descTable(p.desc)+'</section>').join(""):'<section class="sheet ccf-bareme"><h3>'+esc(c.label)+'</h3>'+descTable(c.desc)+'</section>').join("")+
  '<div class="section-head"><h2>AFL3</h2></div>'+sp.afl3.items.map(c=>'<section class="sheet ccf-bareme"><h3>'+esc(c.label)+'</h3>'+descTable(c.desc)+'</section>').join("");
 }
 };

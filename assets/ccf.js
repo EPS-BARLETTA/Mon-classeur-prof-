@@ -206,6 +206,15 @@ S["step"]={
  afl3:{mode:"choice",items:[{k:"observateur",label:"Observateur-aide",desc:"observateur"},{k:"coach",label:"Coach-conseil",desc:"coach"}]}
 };
 
+/* AFL2 et AFL3 : l'élève est positionné sur UN seul niveau (1 à 4), sans intermédiaire.
+   Quand la fiche décrit deux éléments pour l'AFL2, ils deviennent les repères d'un niveau unique ;
+   les aides chiffrées (écarts annoncés au demi-fond…) restent affichées mais ne décident pas seules. */
+Object.values(S).forEach(sp=>{
+ if(sp.afl2.length<2)return;
+ const parts=sp.afl2;
+ sp.afl2=[{k:"afl2",label:"Niveau AFL2 (un seul niveau pour l’ensemble)",parts:parts.map(p=>({k:p.k,label:p.label,desc:p.desc})),
+  hint(C){return parts.filter(p=>p.suggest&&p.suggest(C)!=null).map(p=>"Aide pour « "+p.label+" » : "+p.why(C)+" → repère du degré "+p.suggest(C)).join(" ; ")}}];
+});
 /* Choix de l'élève : points AFL2 - AFL3 (coefficient 1, 2 ou 3 sur la note de degré /2). */
 const REPARTITIONS={"2-6":{label:"2 - 6",long:"AFL2 sur 2 · AFL3 sur 6",c2:1,c3:3},"4-4":{label:"4 - 4",long:"AFL2 sur 4 · AFL3 sur 4",c2:2,c3:2},"6-2":{label:"6 - 2",long:"AFL2 sur 6 · AFL3 sur 2",c2:3,c3:1}};
 const DEG_PTS=[0.5,1,1.5,2];
@@ -235,7 +244,13 @@ function evaluate(id,r,sex){
   return o;
  });
  const rep=REPARTITIONS[r.rep]?r.rep:"4-4",R=REPARTITIONS[rep];
- const el=(e)=>{const sug=e.suggest?e.suggest(C):null,deg=d[e.k]||sug||null;return {k:e.k,label:e.label,deg,degAuto:!d[e.k]&&!!sug,suggested:sug,why:e.why?e.why(C):"",pts:deg?DEG_PTS[deg-1]:null,weight:e.weight}};
+ const el=(e)=>{
+  const sug=e.suggest?e.suggest(C):null;
+  /* Saisies faites avant le niveau unique : reprises seulement si les éléments avaient le même degré. */
+  const legacy=e.parts&&e.parts.every(p=>d[p.k])&&new Set(e.parts.map(p=>d[p.k])).size===1?d[e.parts[0].k]:null;
+  const chosen=d[e.k]||legacy,deg=chosen||sug||null;
+  return {k:e.k,label:e.label,deg,degAuto:!chosen&&!!sug,suggested:sug,why:e.why?e.why(C):e.hint?e.hint(C):"",pts:deg?DEG_PTS[deg-1]:null,weight:e.weight};
+ };
  const a2=sp.afl2.map(el);
  a2.forEach(e=>{if(e.pts==null)missing.push(e.label)});
  const afl2pts=a2.every(e=>e.pts!=null)?a2.reduce((s,e)=>s+e.pts,0)/a2.length*R.c2:null;
