@@ -5,7 +5,7 @@
 "use strict";
 const KEY="mon-classeur-prof-v1";
 const BACKUP_REMINDER_DAYS=14;
-const APP_VERSION=16;
+const APP_VERSION=17;
 const uid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
 const initial=()=>({version:1,year:"2026–2027",classes:[]});
 const $=id=>document.getElementById(id);
@@ -568,10 +568,12 @@ function ccfLive(t,st){
  return html;
 }
 function patchCcf(){const t=tab(),st=cls()?.students.find(s=>s.id===observationStudentId),box=$("ccf-live"),sum=$("ccf-summary");if(sum&&t&&st&&isCcf(t))sum.innerHTML=ccfSummary(t,st);if(box&&t&&st&&isCcf(t)){const open=[...box.querySelectorAll("details[data-keep][open]")].map(d=>d.dataset.keep);box.innerHTML=ccfLive(t,st);box.querySelectorAll("details[data-keep]").forEach(d=>{if(open.includes(d.dataset.keep))d.open=true})}}
+function ccfPreview(f,value){if(!String(value??"").trim())return "&nbsp;";const x=CCFX.parseTime(value,f.long);return x==null?'<span class="ccf-bad">temps non reconnu</span>':"= "+esc(CCFX.fmtTime(x))}
 function ccfField(sid,f,value){
  const common='data-ccf-field="'+esc(f.k)+'" data-ccf-student="'+esc(sid)+'" aria-label="'+esc(f.label)+'"';
  if(f.type==="select")return '<label class="field">'+esc(f.label)+'<select '+common+'>'+f.opts.map(([k,l])=>'<option value="'+esc(k)+'"'+(String(value||"")===k?" selected":"")+'>'+esc(l)+'</option>').join("")+'</select></label>';
- return '<label class="field">'+esc(f.label)+'<input class="input" '+common+' value="'+esc(value??"")+'" placeholder="'+esc(f.ph||"")+'" inputmode="'+(f.type==="time"?"text":"decimal")+'" autocomplete="off"></label>';
+ const prev=f.type==="time"?'<small class="ccf-preview" data-ccf-preview="'+esc(f.k)+'">'+ccfPreview(f,value)+'</small>':"";
+ return '<label class="field">'+esc(f.label)+'<input class="input" '+common+' value="'+esc(value??"")+'" placeholder="'+esc(f.ph||"")+'" inputmode="decimal" enterkeyhint="next" autocomplete="off">'+prev+'</label>';
 }
 const ccfPages={
 "ccf"(){
@@ -598,7 +600,7 @@ const ccfPages={
   seg("Points AFL2 - AFL3 choisis par l’élève"+(cc.rep?"":' <span class="tag">4 - 4 par défaut</span>'),Object.entries(CCFX.REPARTITIONS).map(([k,o])=>[k,'<b>'+o.label+'</b><small class="seg-sub">'+o.long+'</small>']),cc.rep||"","ccf-rep")+ccfRepGrid(cc.rep)+
   (sp.afl3.mode==="choice"&&sp.afl3.items.length>1?seg("Rôle évalué (AFL3)"+(cc.role?"":' <span class="tag">meilleur rôle noté</span>'),sp.afl3.items.map(x=>[x.k,x.label]),cc.role||"","ccf-role"):"")+'</section>';
  if(STATUS[r.status])html+='<div class="notice"><p>'+esc(st.name)+' est noté'+(st.sex==="F"?"e":"")+' « '+STATUS[r.status].toLowerCase()+' » : aucune note n’est calculée pour cette épreuve.</p></div>';
- if(sp.fields.length)html+='<section class="sheet ccf-inputs"><h3>Saisies du jour</h3>'+sp.fields.map(g=>'<fieldset class="ccf-fieldset"><legend>'+esc(g.group)+'</legend><div class="ccf-fields">'+g.items.map(f=>ccfField(st.id,f,v[f.k])).join("")+'</div></fieldset>').join("")+'<p class="muted small-text">'+(sp.fields.some(g=>g.items.some(f=>f.type==="time"))?"Temps : 3’25, 3:25 ou 205 (secondes) ; 52,5 pour un 50 m. ":"")+'Le calcul se met à jour pendant la saisie.</p></section>';
+ if(sp.fields.length)html+='<section class="sheet ccf-inputs"><h3>Saisies du jour</h3>'+sp.fields.map(g=>'<fieldset class="ccf-fieldset"><legend>'+esc(g.group)+'</legend><div class="ccf-fields">'+g.items.map(f=>ccfField(st.id,f,v[f.k])).join("")+'</div></fieldset>').join("")+'<p class="muted small-text">'+(sp.fields.some(g=>g.items.some(f=>f.type==="time"))?"Tape les temps sans apostrophe : 45 = 0’45, 120 = 1’20, 310 = 3’10 (52,5 pour 52 s 5). Le temps reconnu s’affiche sous chaque case. ":"")+'Le calcul se met à jour pendant la saisie.</p></section>';
  html+='<div id="ccf-live">'+ccfLive(t,st)+'</div>';
  html+='<section class="sheet"><label class="field">Observation<textarea class="obs-text" data-observation-student="'+esc(st.id)+'" placeholder="Remarques du jury…">'+esc(r.comment||"")+'</textarea></label></section>';
  return html;
@@ -903,7 +905,7 @@ document.addEventListener("input",e=>{
  if(d.observationGroup){const g=tab()?.groups.find(x=>x.id===d.observationGroup);if(g){g.comment=e.target.value;saveSoon()}}
  else if(d.observationStudent)updateResult(d.observationStudent,r=>{r.comment=e.target.value},true);
  else if(d.observationNote)updateResult(d.observationNote,r=>{r.note=e.target.value},true);
- else if(d.ccfField){ccfWrite(d.ccfStudent,cc=>{cc.v[d.ccfField]=e.target.value},true);patchCcf()}
+ else if(d.ccfField){ccfWrite(d.ccfStudent,cc=>{cc.v[d.ccfField]=e.target.value},true);const t=tab(),f=t&&isCcf(t)?ccfSpec(t).fields.flatMap(g=>g.items).find(x=>x.k===d.ccfField):null,pv=document.querySelector('[data-ccf-preview="'+CSS.escape(d.ccfField)+'"]');if(f&&pv)pv.innerHTML=ccfPreview(f,e.target.value);patchCcf()}
  else if(d.bilanRemark){setRemark(d.bilanRemark,e.target.value);saveSoon()}
  else if(d.bilanClassRemark){setRemark("class",e.target.value);saveSoon()}
  else if(d.bilanOverride||d.bilanCoef){const c=cls(),b=bilanOf(c,bilanTri());if(d.bilanOverride)b.overrides[d.bilanOverride]=e.target.value;else b.coefs[d.bilanCoef]=e.target.value;saveSoon();refreshBilan()}

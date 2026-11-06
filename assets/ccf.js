@@ -8,14 +8,20 @@ window.CCF_DESC={"demi-fond":{"tech":["Aucune connaissance de ses capacités (pu
 "use strict";
 const snap=x=>Math.round(x*4)/4;
 /* Temps : 3'25, 3’25"4, 3:25, 205, 62,5 … ; "long" : un nombre court comme 3.25 se lit 3 min 25 s. */
+/* Temps saisis au plus simple, sans apostrophe :
+   45 = 45 s ; 120 = 1'20 ; 310 = 3'10 ; 3105 = 31'05 ; 52,5 = 52 s 5 ; 3105,5 n'existe pas.
+   Les écritures habituelles restent acceptées : 3'10, 3’10’’5, 3:10, 2' (= 2'00). */
 function parseTime(raw,long){
- const s=String(raw??"").trim().replace(/[’`´]/g,"'").replace(/[”″]/g,'"').replace(/''/g,'"').replace(/\s+/g," ");
+ const s=String(raw??"").trim().replace(/[’`´′]/g,"'").replace(/[”″]/g,'"').replace(/''/g,'"').replace(/\s+/g," ");
  if(!s)return null;
- let m=s.match(/^(\d{1,2})\s*(?:'|:|min|mn|m)\s*(\d{1,2})(?:\s*(?:"|s)?\s*[.,]?\s*(\d{1,2}))?\s*(?:"|s)?$/i);
- if(m){const sec=Number(m[2]+(m[3]?"."+m[3]:""));return sec<60?Number(m[1])*60+sec:null}
- m=s.match(/^(\d+(?:[.,]\d+)?)\s*(?:"|s)?$/);
- if(m){const n=Number(m[1].replace(",","."));if(long&&n<15&&/[.,]/.test(m[1])){const [a,b]=m[1].split(/[.,]/);const sec=Number(b.padEnd(2,"0").slice(0,2));return sec<60?Number(a)*60+sec:null}return n}
- return null;
+ let m=s.match(/^(\d{1,2})\s*(?:'|:|min|mn|m)\s*(?:(\d{1,2})(?:\s*(?:"|s)?\s*[.,]?\s*(\d{1,2}))?)?\s*(?:"|s)?$/i);
+ if(m){const sec=m[2]===undefined?0:Number(m[2]+(m[3]?"."+m[3]:""));return sec<60?Number(m[1])*60+sec:null}
+ m=s.match(/^(\d+)(?:[.,](\d+))?\s*(?:"|s)?$/);
+ if(!m)return null;
+ const ip=m[1],dp=m[2];
+ if(ip.length>=3){const sec=Number(ip.slice(-2)+(dp?"."+dp:""));return sec<60?Number(ip.slice(0,-2))*60+sec:null}
+ if(long&&dp&&Number(ip)<15){const sec=Number(dp.padEnd(2,"0").slice(0,2));return sec<60?Number(ip)*60+sec:null}
+ return Number(ip+(dp?"."+dp:""));
 }
 function fmtTime(x){
  if(x==null||!isFinite(x))return "–";
@@ -43,7 +49,7 @@ const S={};
 S["demi-fond"]={
  name:"Demi-fond (2 × 800 m)",ca:"CA1",sex:true,
  epreuve:"Deux 800 m chronométrés, 12 min de récupération maximum. Avant chaque course, l’élève annonce son temps ; le partenaire donne les temps de passage à 200, 400 et 600 m.",
- fields:[1,2].map(i=>({group:"Course "+i,items:[["c"+i+"a","Temps annoncé"],["c"+i+"p2","Passage 200 m"],["c"+i+"p4","Passage 400 m"],["c"+i+"p6","Passage 600 m"],["c"+i+"t","Temps final"]].map(([k,label])=>({k,label,type:"time",long:true,ph:k.endsWith("a")||k.endsWith("t")?"3’25":"0’52"}))})),
+ fields:[1,2].map(i=>({group:"Course "+i,items:[["c"+i+"a","Temps annoncé"],["c"+i+"p2","Passage 200 m"],["c"+i+"p4","Passage 400 m"],["c"+i+"p6","Passage 600 m"],["c"+i+"t","Temps final"]].map(([k,label])=>({k,label,type:"time",long:true,ph:{a:"310",p2:"45",p4:"130",p6:"215",t:"310"}[k.slice(2)]}))})),
  compute(v){
   const runs=[1,2].map(i=>{
    const a=parseTime(v["c"+i+"a"],true),p=[2,4,6].map(n=>parseTime(v["c"+i+"p"+n],true)),t=parseTime(v["c"+i+"t"],true);
@@ -53,7 +59,7 @@ S["demi-fond"]={
   const finals=runs.map(r=>r.t).filter(x=>x!=null),best=finals.length?Math.min(...finals):null;
   const laps=runs.flatMap(r=>r.laps||[]),gap=laps.length?Math.round((Math.max(...laps)-Math.min(...laps))*10)/10:null;
   const diffs=runs.filter(r=>r.a!=null&&r.t!=null).map(r=>Math.abs(r.a-r.t)),cumul=diffs.length?Math.round(diffs.reduce((x,y)=>x+y,0)*10)/10:null;
-  const info=runs.map((r,i)=>"Course "+(i+1)+" : "+(r.t!=null?fmtTime(r.t):"–")+(r.laps?" · tours "+r.laps.map(fmtTime).join(" / "):"")+(r.a!=null&&r.t!=null?" · écart à l’annonce "+fmtTime(Math.abs(r.a-r.t)):""));
+  const info=runs.map((r,i)=>"Course "+(i+1)+" : "+(r.t!=null?fmtTime(r.t):"–")+(r.laps?" · chaque 200 m : "+r.laps.map(fmtTime).join(" / "):" · temps des 200 m : il manque un passage")+(r.a!=null&&r.t!=null?" · écart à l’annonce "+fmtTime(Math.abs(r.a-r.t)):""));
   return {best,gap,cumul,lapsCount:runs.filter(r=>r.laps).length,diffsCount:diffs.length,info};
  },
  afl1:[
