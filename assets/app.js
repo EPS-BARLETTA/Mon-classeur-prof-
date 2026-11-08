@@ -5,7 +5,7 @@
 "use strict";
 const KEY="mon-classeur-prof-v1";
 const BACKUP_REMINDER_DAYS=14;
-const APP_VERSION=22;
+const APP_VERSION=23;
 const uid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
 const initial=()=>({version:1,year:"2026–2027",classes:[]});
 const $=id=>document.getElementById(id);
@@ -360,13 +360,13 @@ function bilanPage(){
   return '<tr><td>'+esc(s.name)+'</td>'+cells+'<td><b data-bilan-computed="'+esc(s.id)+'">'+(m===null?"–":fr(m))+'</b></td><td><input class="input note-input" type="number" inputmode="decimal" min="0" max="20" step=".01" data-bilan-override="'+esc(s.id)+'" value="'+esc(b.overrides[s.id]??"")+'" placeholder="'+(m===null?"":esc(fr(m)))+'" aria-label="Moyenne retenue de '+esc(s.name)+'"></td></tr>';
  }).join("")+'</tbody></table></div>';
  if(!on)return html;
- html+='<div class="section-head"><h2>Appréciations pour le bulletin</h2><div class="row">'+btn("Proposer pour les appréciations vides","bilan-propose-all","primary")+'</div></div>';
- html+='<p class="muted small-text bilan-help">Coche au besoin un ou deux repères, puis « Proposer ». Le texte reste modifiable et chaque nouvel appui propose une autre tournure.</p>';
- html+='<section class="sheet remark-card remark-class"><div class="remark-head"><strong>Appréciation générale de la classe</strong></div><div class="remark-tags">'+CLASS_TAGS.map(([k,l])=>tagBtn("class",k,l,b.classTags.includes(k))).join("")+'</div><textarea class="input remark-text" data-bilan-class-remark="1" rows="3" placeholder="Appréciation de la classe…" aria-label="Appréciation générale de la classe">'+esc(b.classRemark)+'</textarea><div class="remark-foot"><span class="muted small-text" data-count="class">'+countLabel(b.classRemark)+'</span><div class="row">'+btn("Copier","bilan-copy:class","small quiet")+btn("Proposer","bilan-propose:class","small")+'</div></div></section>';
+ html+='<div class="section-head"><h2>Appréciations pour le bulletin</h2><div class="row">'+btn("Proposer pour les appréciations vides","bilan-propose-all","primary")+btn("Effacer toutes les appréciations","bilan-clear-all","danger")+'</div></div>';
+ html+='<p class="muted small-text bilan-help">Coche au besoin un ou deux repères, puis « Reformuler » : chaque appui donne une autre appréciation. Le texte reste modifiable ; « Effacer » vide la case.</p>';
+ html+='<section class="sheet remark-card remark-class"><div class="remark-head"><strong>Appréciation générale de la classe</strong></div><div class="remark-tags">'+CLASS_TAGS.map(([k,l])=>tagBtn("class",k,l,b.classTags.includes(k))).join("")+'</div><textarea class="input remark-text" data-bilan-class-remark="1" rows="3" placeholder="Appréciation de la classe…" aria-label="Appréciation générale de la classe">'+esc(b.classRemark)+'</textarea><div class="remark-foot"><span class="muted small-text" data-count="class">'+countLabel(b.classRemark)+'</span><div class="row">'+btn("Effacer","bilan-clear:class","small quiet")+btn("Copier","bilan-copy:class","small quiet")+btn("Reformuler","bilan-propose:class","small")+'</div></div></section>';
  html+='<div class="remark-list">'+students.map(s=>{
   const tags=b.tags[s.id]||[],m=retainedMean(c,tri,s.id);
   const summary=bilanNotes(c,tri,s.id).map(x=>esc(x.t.name)+' '+(x.status?STATUS[x.status].toLowerCase():x.note===null?"–":fr(x.note))).join(" · ");
-  return '<section class="sheet remark-card"><div class="remark-head"><strong>'+esc(s.name)+'</strong><span class="remark-mean" data-bilan-mean="'+esc(s.id)+'">'+(m===null?"–":fr(m))+'</span></div><p class="muted small-text remark-notes">'+summary+'</p><div class="remark-tags">'+STUDENT_TAGS.map(([k,l])=>tagBtn(s.id,k,l,tags.includes(k))).join("")+'</div><textarea class="input remark-text" data-bilan-remark="'+esc(s.id)+'" rows="3" placeholder="Appréciation pour le bulletin…" aria-label="Appréciation de '+esc(s.name)+'">'+esc(b.remarks[s.id]||"")+'</textarea><div class="remark-foot"><span class="muted small-text" data-count="'+esc(s.id)+'">'+countLabel(b.remarks[s.id])+'</span><div class="row">'+btn("Copier","bilan-copy:"+s.id,"small quiet")+btn("Proposer","bilan-propose:"+s.id,"small")+'</div></div></section>';
+  return '<section class="sheet remark-card"><div class="remark-head"><strong>'+esc(s.name)+'</strong><span class="remark-mean" data-bilan-mean="'+esc(s.id)+'">'+(m===null?"–":fr(m))+'</span></div><p class="muted small-text remark-notes">'+summary+'</p><div class="remark-tags">'+STUDENT_TAGS.map(([k,l])=>tagBtn(s.id,k,l,tags.includes(k))).join("")+'</div><textarea class="input remark-text" data-bilan-remark="'+esc(s.id)+'" rows="3" placeholder="Appréciation pour le bulletin…" aria-label="Appréciation de '+esc(s.name)+'">'+esc(b.remarks[s.id]||"")+'</textarea><div class="remark-foot"><span class="muted small-text" data-count="'+esc(s.id)+'">'+countLabel(b.remarks[s.id])+'</span><div class="row">'+btn("Effacer","bilan-clear:"+s.id,"small quiet")+btn("Copier","bilan-copy:"+s.id,"small quiet")+btn("Reformuler","bilan-propose:"+s.id,"small")+'</div></div></section>';
  }).join("")+'</div>';
  return html;
 }
@@ -1118,9 +1118,22 @@ const actions={
  "bilan-propose"(target){
   const c=cls(),tri=bilanTri(),b=bilanOf(c,tri),current=target==="class"?b.classRemark:b.remarks[target]||"";
   const s=c.students.find(x=>x.id===target);if(target!=="class"&&!s)return;
-  if(current.trim()&&current!==lastProposal[target]&&!confirm("Remplacer l’appréciation déjà écrite par une proposition ?"))return;
-  const text=target==="class"?classProposal(c,tri):studentProposal(c,tri,s);
+  if(current.trim()&&current!==lastProposal[target]&&!confirm("Remplacer l’appréciation écrite à la main par une nouvelle formulation ?"))return;
+  /* « Reformuler » : on tourne dans les variantes jusqu'à obtenir un texte différent de l'actuel. */
+  let text="";for(let i=0;i<8;i++){text=target==="class"?classProposal(c,tri):studentProposal(c,tri,s);if(text!==current)break}
   lastProposal[target]=text;setRemark(target,text);save();
+ },
+ "bilan-clear"(target){
+  const b=bilanOf(cls(),bilanTri()),current=target==="class"?b.classRemark:b.remarks[target]||"";
+  if(!current.trim())return;
+  if(current!==lastProposal[target]&&!confirm("Effacer cette appréciation écrite à la main ?"))return;
+  delete lastProposal[target];setRemark(target,"");save();toast("Appréciation effacée.");
+ },
+ "bilan-clear-all"(){
+  const c=cls(),tri=bilanTri(),b=bilanOf(c,tri),n=Object.values(b.remarks).filter(x=>String(x||"").trim()).length+(b.classRemark.trim()?1:0);
+  if(!n){toast("Aucune appréciation à effacer.");return}
+  if(!confirm("Effacer les "+plural(n,"appréciation")+" du "+trimesterLabels[tri]+" pour "+c.name+" ? Les repères cochés sont conservés."))return;
+  b.remarks={};b.classRemark="";Object.keys(lastProposal).forEach(k=>delete lastProposal[k]);save();render();toast(plural(n,"appréciation")+" "+(n>1?"effacées":"effacée")+".");
  },
  "bilan-propose-all"(){
   const c=cls(),tri=bilanTri(),b=bilanOf(c,tri);let n=0;
